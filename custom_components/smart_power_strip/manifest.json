@@ -1,0 +1,14 @@
+{
+  "domain": "smart_power_strip",
+  "name": "Smart Power Strip",
+  "codeowners": ["@sxzcy"],
+  "config_flow": true,
+  "diagnostics": true,
+  "documentation": "https://github.com/sxzcy/ha-smart-power-strip",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/sxzcy/ha-smart-power-strip/issues",
+  "loggers": ["custom_components.smart_power_strip"],
+  "requirements": [],
+  "version": "0.3.0"
+}

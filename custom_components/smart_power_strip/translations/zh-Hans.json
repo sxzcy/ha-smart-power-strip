@@ -1,0 +1,96 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "添加 Smart Power Strip",
+        "description": "接入一个云端智能插排。",
+        "data": {
+          "mac": "设备 MAC",
+          "name": "名称",
+          "host": "云端主机",
+          "port": "云端端口",
+          "scan_interval": "轮询间隔（秒）"
+        }
+      }
+    },
+    "options": {
+      "init": {
+        "title": "Smart Power Strip 选项",
+        "data": {
+          "host": "云端主机",
+          "port": "云端端口",
+          "scan_interval": "轮询间隔（秒）"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法连接云端 Socket",
+      "invalid_mac": "MAC 地址格式不正确",
+      "invalid_response": "设备返回格式异常"
+    },
+    "abort": {
+      "already_configured": "这个 MAC 已经配置过了"
+    }
+  },
+  "entity": {
+    "button": {
+      "feed_now": {
+        "name": "联动插孔停用 10 分钟"
+      }
+    },
+    "light": {
+      "outlet_2_light": {
+        "name": "2 号灯控插孔"
+      },
+      "outlet_5_light": {
+        "name": "5 号灯控插孔"
+      }
+    },
+    "sensor": {
+      "feed_duration": {
+        "name": "停用时长"
+      },
+      "feed_select_mask": {
+        "name": "停用选择掩码"
+      },
+      "feed_status_mask": {
+        "name": "停用状态掩码"
+      },
+      "feed_summary_raw": {
+        "name": "原始停用状态"
+      },
+      "heat_target_temperature": {
+        "name": "目标温度"
+      },
+      "power": {
+        "name": "当前功率"
+      },
+      "warning_high_temperature": {
+        "name": "高温报警阈值"
+      },
+      "warning_low_temperature": {
+        "name": "低温报警阈值"
+      },
+      "water_temperature": {
+        "name": "水温"
+      }
+    },
+    "switch": {
+      "relay_1": {
+        "name": "1 号插孔"
+      },
+      "relay_3": {
+        "name": "3 号插孔"
+      },
+      "relay_4": {
+        "name": "4 号插孔"
+      },
+      "relay_6": {
+        "name": "6 号插孔"
+      },
+      "sterilizer_lamp": {
+        "name": "辅助灯"
+      }
+    }
+  }
+}

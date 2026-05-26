@@ -1,0 +1,154 @@
+"""Sensor platform for Smart Power Strip."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfPower, UnitOfTemperature, UnitOfTime
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import DOMAIN
+from .coordinator import SmartStripCoordinator
+from .entity import SmartStripEntity
+from .protocol import DeviceState
+
+
+@dataclass(frozen=True, kw_only=True)
+class SmartStripSensorDescription(SensorEntityDescription):
+    """Describe a smart strip sensor."""
+
+    value_fn: Callable[[DeviceState], Any]
+    enabled_default: bool = True
+
+
+SENSORS: tuple[SmartStripSensorDescription, ...] = (
+    SmartStripSensorDescription(
+        key="water_temperature",
+        translation_key="water_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda state: state.water_temperature_c,
+    ),
+    SmartStripSensorDescription(
+        key="heat_target_temperature",
+        translation_key="heat_target_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda state: state.heat_target_temperature_c,
+    ),
+    SmartStripSensorDescription(
+        key="power",
+        translation_key="power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda state: state.power_w,
+    ),
+    SmartStripSensorDescription(
+        key="warning_low_temperature",
+        translation_key="warning_low_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda state: state.warning_low_temperature_c,
+    ),
+    SmartStripSensorDescription(
+        key="warning_high_temperature",
+        translation_key="warning_high_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda state: state.warning_high_temperature_c,
+    ),
+    SmartStripSensorDescription(
+        key="feed_duration",
+        translation_key="feed_duration",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda state: state.feed_duration_minutes,
+    ),
+    SmartStripSensorDescription(
+        key="feed_select_mask",
+        translation_key="feed_select_mask",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda state: state.feed_select_mask,
+        enabled_default=False,
+    ),
+    SmartStripSensorDescription(
+        key="feed_status_mask",
+        translation_key="feed_status_mask",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda state: state.feed_status_mask,
+        enabled_default=False,
+    ),
+    SmartStripSensorDescription(
+        key="feed_summary_raw",
+        translation_key="feed_summary_raw",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda state: state.feed_summary_raw,
+        enabled_default=False,
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up smart strip sensor entities."""
+    coordinator: SmartStripCoordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(
+        SmartStripSensor(coordinator, description) for description in SENSORS
+    )
+
+
+class SmartStripSensor(SmartStripEntity, SensorEntity):
+    """Representation of a smart strip sensor."""
+
+    entity_description: SmartStripSensorDescription
+
+    def __init__(
+        self,
+        coordinator: SmartStripCoordinator,
+        description: SmartStripSensorDescription,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_unique_id = f"{coordinator.client.mac}_{description.key}"
+        self._attr_entity_registry_enabled_default = description.enabled_default
+
+    @property
+    def native_value(self) -> Any:
+        """Return the sensor value."""
+        return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose raw protocol frames on one diagnostic sensor."""
+        if self.entity_description.key != "feed_summary_raw":
+            return None
+
+        state: DeviceState = self.coordinator.data
+        return {
+            "heating_status": state.heating_status,
+            "heating_relay": state.heating_relay,
+            "warning_enabled": state.warning_enabled,
+            "feed_enabled": state.feed_enabled,
+            "raw_main_length": len(state.raw_main_hex or "") // 2,
+            "raw_feed_length": len(state.raw_feed_hex or "") // 2,
+        }
