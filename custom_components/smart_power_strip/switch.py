@@ -86,13 +86,16 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
         self._attr_unique_id = f"{coordinator.client.mac}_{description.key}"
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the current switch state."""
+        state = self.coordinator.data
+        if state is None:
+            return None
         if self.entity_description.is_sterilizer:
-            return self.coordinator.data.sterilizer_on
+            return state.sterilizer_on
 
         relay_number = self.entity_description.relay_number
-        return self.coordinator.data.channels.get(relay_number or 0, False)
+        return state.channels.get(relay_number or 0, False)
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn the switch on."""
@@ -112,5 +115,5 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
                     self.entity_description.relay_number or 0,
                     enabled,
                 )
-        except SmartStripError as err:
+        except (SmartStripError, OSError, TimeoutError) as err:
             raise HomeAssistantError(str(err)) from err

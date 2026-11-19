@@ -67,9 +67,12 @@ class SmartStripRelayLight(SmartStripEntity, LightEntity):
         self._attr_unique_id = f"{coordinator.client.mac}_{description.key}"
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the current light state."""
-        return self.coordinator.data.channels.get(
+        state = self.coordinator.data
+        if state is None:
+            return None
+        return state.channels.get(
             self.entity_description.relay_number,
             False,
         )
@@ -89,5 +92,5 @@ class SmartStripRelayLight(SmartStripEntity, LightEntity):
                 self.entity_description.relay_number,
                 enabled,
             )
-        except SmartStripError as err:
+        except (SmartStripError, OSError, TimeoutError) as err:
             raise HomeAssistantError(str(err)) from err

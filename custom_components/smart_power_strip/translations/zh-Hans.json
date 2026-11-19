@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "添加 Smart Power Strip",
-        "description": "接入一个云端智能插排。",
+        "description": "接入一个云端智能插排。安全提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录，请避免公开暴露设备 MAC。",
         "data": {
           "mac": "设备 MAC",
           "name": "名称",
@@ -13,9 +13,21 @@
         }
       }
     },
-    "options": {
+    "error": {
+      "cannot_connect": "无法连接云端 Socket",
+      "invalid_host": "云端主机地址无效",
+      "invalid_mac": "MAC 地址格式不正确",
+      "invalid_response": "设备返回格式异常"
+    },
+    "abort": {
+      "already_configured": "这个 MAC 已经配置过了"
+    }
+  },
+  "options": {
+    "step": {
       "init": {
         "title": "Smart Power Strip 选项",
+        "description": "修改云端连接与轮询参数。提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录。",
         "data": {
           "host": "云端主机",
           "port": "云端端口",
@@ -25,11 +37,8 @@
     },
     "error": {
       "cannot_connect": "无法连接云端 Socket",
-      "invalid_mac": "MAC 地址格式不正确",
+      "invalid_host": "云端主机地址无效",
       "invalid_response": "设备返回格式异常"
-    },
-    "abort": {
-      "already_configured": "这个 MAC 已经配置过了"
     }
   },
   "entity": {

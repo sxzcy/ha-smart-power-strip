@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add Smart Power Strip",
-        "description": "Connect to one cloud-connected smart power strip.",
+        "description": "Connect to one cloud-connected smart power strip. Security notice: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login; avoid exposing your device MAC publicly.",
         "data": {
           "mac": "Device MAC",
           "name": "Name",
@@ -13,9 +13,21 @@
         }
       }
     },
-    "options": {
+    "error": {
+      "cannot_connect": "Cannot connect to the cloud socket",
+      "invalid_host": "Invalid cloud host",
+      "invalid_mac": "Invalid MAC address",
+      "invalid_response": "Unexpected device response"
+    },
+    "abort": {
+      "already_configured": "This MAC is already configured"
+    }
+  },
+  "options": {
+    "step": {
       "init": {
         "title": "Smart Power Strip options",
+        "description": "Update connection and polling settings. Note: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login.",
         "data": {
           "host": "Cloud host",
           "port": "Cloud port",
@@ -25,11 +37,8 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to the cloud socket",
-      "invalid_mac": "Invalid MAC address",
+      "invalid_host": "Invalid cloud host",
       "invalid_response": "Unexpected device response"
-    },
-    "abort": {
-      "already_configured": "This MAC is already configured"
     }
   },
   "entity": {

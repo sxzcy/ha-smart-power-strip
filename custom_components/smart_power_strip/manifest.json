@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/sxzcy/ha-smart-power-strip/issues",
   "loggers": ["custom_components.smart_power_strip"],
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

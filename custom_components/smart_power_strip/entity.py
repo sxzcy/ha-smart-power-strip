@@ -23,3 +23,8 @@ class SmartStripEntity(CoordinatorEntity[SmartStripCoordinator]):
             model=MODEL,
             name=coordinator.device_name,
         )
+
+    @property
+    def available(self) -> bool:
+        """Return True if the coordinator is available and has data."""
+        return super().available and self.coordinator.data is not None

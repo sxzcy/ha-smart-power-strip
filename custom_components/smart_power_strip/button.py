@@ -45,5 +45,5 @@ class SmartStripFeedButton(SmartStripEntity, ButtonEntity):
         """Trigger one-key feeding."""
         try:
             await self.coordinator.async_trigger_feeding()
-        except SmartStripError as err:
+        except (SmartStripError, OSError, TimeoutError) as err:
             raise HomeAssistantError(str(err)) from err

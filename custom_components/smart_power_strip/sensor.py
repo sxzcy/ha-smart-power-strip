@@ -135,6 +135,8 @@ class SmartStripSensor(SmartStripEntity, SensorEntity):
     @property
     def native_value(self) -> Any:
         """Return the sensor value."""
+        if self.coordinator.data is None:
+            return None
         return self.entity_description.value_fn(self.coordinator.data)
 
     @property
@@ -143,7 +145,9 @@ class SmartStripSensor(SmartStripEntity, SensorEntity):
         if self.entity_description.key != "feed_summary_raw":
             return None
 
-        state: DeviceState = self.coordinator.data
+        state: DeviceState | None = self.coordinator.data
+        if state is None:
+            return None
         return {
             "heating_status": state.heating_status,
             "heating_relay": state.heating_relay,

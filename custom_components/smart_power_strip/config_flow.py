@@ -12,16 +12,19 @@ from .const import DEFAULT_HOST, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .protocol import CannotConnect, SmartStripCloudClient, ProtocolError, normalize_mac
 
 
+PORT_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))
+SCAN_INTERVAL_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
+
+
 STEP_USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_MAC): str,
         vol.Optional(CONF_NAME): str,
         vol.Required(CONF_HOST, default=DEFAULT_HOST): str,
-        vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
-        vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
-            int,
-            vol.Range(min=5, max=3600),
-        ),
+        vol.Required(CONF_PORT, default=DEFAULT_PORT): PORT_VALIDATOR,
+        vol.Required(
+            CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+        ): SCAN_INTERVAL_VALIDATOR,
     }
 )
 
@@ -37,14 +40,14 @@ def _options_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
             vol.Required(
                 CONF_PORT,
                 default=entry.options.get(CONF_PORT, entry.data[CONF_PORT]),
-            ): int,
+            ): PORT_VALIDATOR,
             vol.Required(
                 CONF_SCAN_INTERVAL,
                 default=entry.options.get(
                     CONF_SCAN_INTERVAL,
                     entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                 ),
-            ): vol.All(int, vol.Range(min=5, max=3600)),
+            ): SCAN_INTERVAL_VALIDATOR,
         }
     )
 
@@ -59,35 +62,43 @@ class SmartStripConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            try:
-                mac = normalize_mac(user_input[CONF_MAC])
-            except ValueError:
-                errors["base"] = "invalid_mac"
-            else:
-                await self.async_set_unique_id(mac)
-                self._abort_if_unique_id_configured()
+            host = user_input[CONF_HOST].strip()
+            name = (user_input.get(CONF_NAME) or "").strip()
+            port = int(user_input[CONF_PORT])
+            scan_interval = int(user_input[CONF_SCAN_INTERVAL])
 
-                client = SmartStripCloudClient(
-                    host=user_input[CONF_HOST],
-                    port=user_input[CONF_PORT],
-                    mac=mac,
-                )
+            if not host:
+                errors["base"] = "invalid_host"
+            else:
                 try:
-                    await client.async_query_full_state()
-                except CannotConnect:
-                    errors["base"] = "cannot_connect"
-                except ProtocolError:
-                    errors["base"] = "invalid_response"
+                    mac = normalize_mac(user_input[CONF_MAC])
+                except ValueError:
+                    errors["base"] = "invalid_mac"
                 else:
-                    title = user_input.get(CONF_NAME) or f"Smart Power Strip {mac[-6:]}"
-                    data = {
-                        CONF_MAC: mac,
-                        CONF_NAME: user_input.get(CONF_NAME, ""),
-                        CONF_HOST: user_input[CONF_HOST],
-                        CONF_PORT: user_input[CONF_PORT],
-                        CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
-                    }
-                    return self.async_create_entry(title=title, data=data)
+                    await self.async_set_unique_id(mac)
+                    self._abort_if_unique_id_configured()
+
+                    client = SmartStripCloudClient(
+                        host=host,
+                        port=port,
+                        mac=mac,
+                    )
+                    try:
+                        await client.async_query_full_state()
+                    except CannotConnect:
+                        errors["base"] = "cannot_connect"
+                    except ProtocolError:
+                        errors["base"] = "invalid_response"
+                    else:
+                        title = name or f"Smart Power Strip {mac[-6:]}"
+                        data = {
+                            CONF_MAC: mac,
+                            CONF_NAME: name,
+                            CONF_HOST: host,
+                            CONF_PORT: port,
+                            CONF_SCAN_INTERVAL: scan_interval,
+                        }
+                        return self.async_create_entry(title=title, data=data)
 
         return self.async_show_form(
             step_id="user",
@@ -98,7 +109,7 @@ class SmartStripConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(
-        _config_entry: config_entries.ConfigEntry,
+        config_entry: config_entries.ConfigEntry,
     ) -> SmartStripOptionsFlow:
         """Create the options flow."""
         return SmartStripOptionsFlow()
@@ -113,19 +124,33 @@ class SmartStripOptionsFlow(config_entries.OptionsFlowWithReload):
         entry = self.config_entry
 
         if user_input is not None:
-            client = SmartStripCloudClient(
-                host=user_input[CONF_HOST],
-                port=user_input[CONF_PORT],
-                mac=entry.data[CONF_MAC],
-            )
-            try:
-                await client.async_query_full_state()
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
-            except ProtocolError:
-                errors["base"] = "invalid_response"
+            host = user_input[CONF_HOST].strip()
+            port = int(user_input[CONF_PORT])
+            scan_interval = int(user_input[CONF_SCAN_INTERVAL])
+
+            if not host:
+                errors["base"] = "invalid_host"
             else:
-                return self.async_create_entry(title="", data=user_input)
+                client = SmartStripCloudClient(
+                    host=host,
+                    port=port,
+                    mac=entry.data[CONF_MAC],
+                )
+                try:
+                    await client.async_query_full_state()
+                except CannotConnect:
+                    errors["base"] = "cannot_connect"
+                except ProtocolError:
+                    errors["base"] = "invalid_response"
+                else:
+                    return self.async_create_entry(
+                        title="",
+                        data={
+                            CONF_HOST: host,
+                            CONF_PORT: port,
+                            CONF_SCAN_INTERVAL: scan_interval,
+                        },
+                    )
 
         return self.async_show_form(
             step_id="init",

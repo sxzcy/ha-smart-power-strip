@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
@@ -11,6 +12,8 @@ from homeassistant.core import HomeAssistant
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from .coordinator import SmartStripCoordinator
 from .protocol import DeviceState
+
+TO_REDACT: set[str] = {CONF_MAC, "mac", "mac_suffix", "raw_main_hex", "raw_feed_hex"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -22,28 +25,42 @@ async def async_get_config_entry_diagnostics(
         entry.entry_id,
     )
     state = coordinator.data if coordinator is not None else None
+    raw_mac = str(entry.data.get(CONF_MAC, ""))
+    normalized_mac = "".join(ch for ch in raw_mac if ch.isalnum()).upper()
 
-    return {
+    title = entry.title
+    if normalized_mac and normalized_mac in "".join(
+        ch for ch in title if ch.isalnum()
+    ).upper():
+        title = "**REDACTED**"
+
+    coordinator_info: dict[str, Any] | None = None
+    if coordinator is not None:
+        coordinator_info = {
+            "last_update_success": coordinator.last_update_success,
+            "consecutive_failures": coordinator.consecutive_failures,
+            "update_interval_seconds": (
+                int(coordinator.update_interval.total_seconds())
+                if coordinator.update_interval is not None
+                else None
+            ),
+        }
+
+    diagnostics_data: dict[str, Any] = {
         "entry": {
-            "title": entry.title,
+            "title": title,
             "host": entry.options.get(CONF_HOST, entry.data.get(CONF_HOST)),
             "port": entry.options.get(CONF_PORT, entry.data.get(CONF_PORT)),
             "scan_interval": entry.options.get(
                 CONF_SCAN_INTERVAL,
                 entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
             ),
-            "mac_suffix": _mac_suffix(entry.data.get(CONF_MAC, "")),
+            CONF_MAC: raw_mac,
         },
+        "coordinator": coordinator_info,
         "state": _state_diagnostics(state),
     }
-
-
-def _mac_suffix(mac: str) -> str:
-    """Return a short non-sensitive MAC suffix."""
-    clean = "".join(ch for ch in mac if ch.isalnum()).upper()
-    if len(clean) < 6:
-        return ""
-    return clean[-6:]
+    return async_redact_data(diagnostics_data, TO_REDACT)
 
 
 def _state_diagnostics(state: DeviceState | None) -> dict[str, Any] | None:
