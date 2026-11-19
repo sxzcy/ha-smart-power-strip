@@ -3,19 +3,22 @@
     "step": {
       "user": {
         "title": "Add Smart Power Strip",
-        "description": "Connect to one cloud-connected smart power strip. Security notice: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login; avoid exposing your device MAC publicly.",
+        "description": "Connect a smart power strip via Local Direct Server (recommended: point router DNS www.ifish7.com to Home Assistant) or legacy Cloud Socket. Security notice: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login; avoid exposing your device MAC publicly.",
         "data": {
           "mac": "Device MAC",
           "name": "Name",
+          "connection_mode": "Connection mode (local / cloud)",
+          "listen_host": "Local listen host",
+          "listen_port": "Local listen port",
           "host": "Cloud host",
           "port": "Cloud port",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling / health-check interval (seconds)"
         }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the cloud socket",
-      "invalid_host": "Invalid cloud host",
+      "invalid_host": "Invalid host address",
       "invalid_mac": "Invalid MAC address",
       "invalid_response": "Unexpected device response"
     },
@@ -27,17 +30,20 @@
     "step": {
       "init": {
         "title": "Smart Power Strip options",
-        "description": "Update connection and polling settings. Note: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login.",
+        "description": "Switch between Local Direct Server (local) and Cloud Socket (cloud), and update connection parameters. Note: cloud mode uses plaintext TCP with MAC + timestamp login.",
         "data": {
+          "connection_mode": "Connection mode (local / cloud)",
+          "listen_host": "Local listen host",
+          "listen_port": "Local listen port",
           "host": "Cloud host",
           "port": "Cloud port",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling / health-check interval (seconds)"
         }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the cloud socket",
-      "invalid_host": "Invalid cloud host",
+      "invalid_host": "Invalid host address",
       "invalid_response": "Unexpected device response"
     }
   },

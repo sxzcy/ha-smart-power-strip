@@ -1,57 +1,30 @@
 # Smart Power Strip
 
-Home Assistant 自定义集成，用于接入一个云端智能插排。
+Home Assistant 自定义集成，用于接入玄朵 / iFish SW10 智能鱼缸插排，支持**纯本地局域网直连推送（推荐）**与云端 Socket 模式。
 
 > GitHub 仓库目标：`sxzcy/ha-smart-power-strip`。
 
 ## 支持能力
 
-- 通过配置流添加设备，使用 MAC 地址作为唯一标识。
-- 轮询云端状态，默认轮询间隔为 30 秒。
+- **本地直连模式（`local`，推荐）**：在 Home Assistant 本机监听 TCP 端口（默认 `0.0.0.0:9955`），配合路由器将 `www.ifish7.com` 本地 DNS 解析指向 Home Assistant：
+  - 接收插排每 10 秒主动推送的全量状态帧（`0x08`）并实时刷新实体；
+  - 响应插排上线授时帧（`0x01`），自动下发 Home Assistant 本地时区时间；
+  - 毫秒级本地局域网直连控制继电器、灯控插孔、辅助灯及一键停泵；
+  - 仅放行已配置 MAC 白名单设备，完全不经过公网云端，断外网仍可稳定运行。
+- **云端兼容模式（`cloud`）**：保留原有 `www.ifish7.com:9955` 轮询与控制链路，并支持失败指数退避（最高 300 秒）。
 - 暴露温度、目标温度、功率、报警阈值和联动停用相关诊断传感器。
 - 暴露插孔开关、灯控插孔和联动停用按钮。
-- 支持诊断数据，默认不暴露完整原始协议帧。
+- 支持诊断数据，默认对 MAC 与原始协议帧脱敏。
 
-## HACS 仓库结构
+## 本地直连配置步骤
 
-```text
-custom_components/smart_power_strip/
-  __init__.py
-  manifest.json
-  config_flow.py
-  coordinator.py
-  protocol.py
-  brand/
-  translations/
-  ...
-hacs.json
-README.md
-LICENSE
-```
-
-## 安装
-
-1. 在 HACS 中添加自定义仓库，类别选择 `Integration`。
-2. 安装 `Smart Power Strip`。
-3. 重启 Home Assistant。
-4. 在 Home Assistant 的集成页面添加 `Smart Power Strip`。
-
-## 配置项
-
-- `Device MAC`：智能插排 MAC 地址，支持带冒号或短横线格式。
-- `Name`：设备显示名称。
-- `Cloud host`：默认 `www.ifish7.com`。
-- `Cloud port`：默认 `9955`（有效范围 1 到 65535）。
-- `Polling interval`：轮询间隔，范围 5 到 3600 秒。云端连续连接失败时会自动指数退避（最高 300 秒），连接恢复后立即还原为已配置的轮询间隔。
+1. 在 Home Assistant 集成选项中将 `connection_mode` 切换为 `local`，监听地址保持 `0.0.0.0`、端口保持 `9955`。
+2. 在局域网主路由器（如 UniFi / OpenWrt / AdGuard Home）添加一条本地 DNS A 记录：`www.ifish7.com -> <Home Assistant 局域网 IP>`。
+3. 插排断线重连后会自动解析并直连 Home Assistant `9955` 端口，几秒内即可上线并开始 10 秒实时推送。
+4. 如需回退到云端模式，删除路由器本地 DNS 记录并在集成选项切回 `cloud` 即可。
 
 ## 安全提示
 
 - 厂商云端协议基于明文 TCP Socket，并使用设备 MAC 地址加时间戳完成登录认证（无 TLS 加密、无独立口令）。
+- 强烈建议使用 **本地直连模式（`local`）**，将流量完全限制在局域网内。
 - 请妥善保管设备 MAC 地址，**避免在公开截图、日志或 Issue 中暴露完整 MAC**。本集成的诊断导出默认对 MAC 及原始协议帧做脱敏处理。
-
-## 发布前清单
-
-- 推送前确认 manifest 中的 documentation、issue tracker 和 code owner 与 GitHub 仓库一致。
-- 根据实际开源策略更新 `LICENSE`。
-- 使用真实设备在测试 HA 实例中验证配置流、重载、卸载和实体状态。
-- 创建正式 GitHub 仓库前确认 `domain` 是否保持为 `smart_power_strip`；发布后再改 domain 会影响现有配置入口。

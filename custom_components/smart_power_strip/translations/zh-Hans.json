@@ -3,19 +3,22 @@
     "step": {
       "user": {
         "title": "添加 Smart Power Strip",
-        "description": "接入一个云端智能插排。安全提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录，请避免公开暴露设备 MAC。",
+        "description": "接入智能鱼缸插排，支持本地直连服务（local，推荐：在路由器将 www.ifish7.com 本地 DNS 指向 Home Assistant）与云端模式（cloud）。安全提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录，请避免公开暴露设备 MAC。",
         "data": {
           "mac": "设备 MAC",
           "name": "名称",
+          "connection_mode": "连接模式（local 本地直连 / cloud 云端）",
+          "listen_host": "本地监听地址",
+          "listen_port": "本地监听端口",
           "host": "云端主机",
           "port": "云端端口",
-          "scan_interval": "轮询间隔（秒）"
+          "scan_interval": "轮询 / 巡检间隔（秒）"
         }
       }
     },
     "error": {
       "cannot_connect": "无法连接云端 Socket",
-      "invalid_host": "云端主机地址无效",
+      "invalid_host": "主机地址无效",
       "invalid_mac": "MAC 地址格式不正确",
       "invalid_response": "设备返回格式异常"
     },
@@ -27,17 +30,20 @@
     "step": {
       "init": {
         "title": "Smart Power Strip 选项",
-        "description": "修改云端连接与轮询参数。提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录。",
+        "description": "切换本地直连（local）或云端（cloud）模式并修改连接参数。提示：云端模式使用明文 TCP 且以设备 MAC + 时间戳登录。",
         "data": {
+          "connection_mode": "连接模式（local 本地直连 / cloud 云端）",
+          "listen_host": "本地监听地址",
+          "listen_port": "本地监听端口",
           "host": "云端主机",
           "port": "云端端口",
-          "scan_interval": "轮询间隔（秒）"
+          "scan_interval": "轮询 / 巡检间隔（秒）"
         }
       }
     },
     "error": {
       "cannot_connect": "无法连接云端 Socket",
-      "invalid_host": "云端主机地址无效",
+      "invalid_host": "主机地址无效",
       "invalid_response": "设备返回格式异常"
     }
   },

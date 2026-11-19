@@ -9,8 +9,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_CONNECTION_MODE,
+    CONF_LISTEN_HOST,
+    CONF_LISTEN_PORT,
+    DEFAULT_CONNECTION_MODE,
+    DEFAULT_LISTEN_HOST,
+    DEFAULT_LISTEN_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 from .coordinator import SmartStripCoordinator
+from .local_server import SmartStripLocalClient
 from .protocol import DeviceState
 
 TO_REDACT: set[str] = {CONF_MAC, "mac", "mac_suffix", "raw_main_hex", "raw_feed_hex"}
@@ -35,8 +45,10 @@ async def async_get_config_entry_diagnostics(
         title = "**REDACTED**"
 
     coordinator_info: dict[str, Any] | None = None
+    local_server_info: dict[str, Any] | None = None
     if coordinator is not None:
         coordinator_info = {
+            "connection_mode": coordinator.connection_mode,
             "last_update_success": coordinator.last_update_success,
             "consecutive_failures": coordinator.consecutive_failures,
             "update_interval_seconds": (
@@ -45,10 +57,24 @@ async def async_get_config_entry_diagnostics(
                 else None
             ),
         }
+        if isinstance(coordinator.client, SmartStripLocalClient):
+            local_server_info = coordinator.client.get_diagnostics()
 
     diagnostics_data: dict[str, Any] = {
         "entry": {
             "title": title,
+            CONF_CONNECTION_MODE: entry.options.get(
+                CONF_CONNECTION_MODE,
+                entry.data.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE),
+            ),
+            CONF_LISTEN_HOST: entry.options.get(
+                CONF_LISTEN_HOST,
+                entry.data.get(CONF_LISTEN_HOST, DEFAULT_LISTEN_HOST),
+            ),
+            CONF_LISTEN_PORT: entry.options.get(
+                CONF_LISTEN_PORT,
+                entry.data.get(CONF_LISTEN_PORT, DEFAULT_LISTEN_PORT),
+            ),
             "host": entry.options.get(CONF_HOST, entry.data.get(CONF_HOST)),
             "port": entry.options.get(CONF_PORT, entry.data.get(CONF_PORT)),
             "scan_interval": entry.options.get(
@@ -58,6 +84,7 @@ async def async_get_config_entry_diagnostics(
             CONF_MAC: raw_mac,
         },
         "coordinator": coordinator_info,
+        "local_server": local_server_info,
         "state": _state_diagnostics(state),
     }
     return async_redact_data(diagnostics_data, TO_REDACT)

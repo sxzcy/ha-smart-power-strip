@@ -103,12 +103,22 @@ def _install_stubs() -> None:
                             out[key] = validator(out[key])
                 return out
 
+        class In:
+            def __init__(self, container: Any) -> None:
+                self.container = container
+
+            def __call__(self, value: Any) -> Any:
+                if value not in self.container:
+                    raise Invalid(f"value {value!r} not in {self.container!r}")
+                return value
+
         vol.Invalid = Invalid
         vol.Required = Required
         vol.Optional = Optional
         vol.Coerce = Coerce
         vol.Range = Range
         vol.All = All
+        vol.In = In
         vol.Schema = Schema
         sys.modules["voluptuous"] = vol
 
@@ -171,7 +181,11 @@ def _install_stubs() -> None:
     class HomeAssistantError(Exception):
         pass
 
+    class ConfigEntryNotReady(Exception):
+        pass
+
     exceptions.HomeAssistantError = HomeAssistantError
+    exceptions.ConfigEntryNotReady = ConfigEntryNotReady
 
     config_entries = _mod("homeassistant.config_entries")
 
@@ -634,7 +648,14 @@ class TestSPS02ConfigFlowValidation(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res["type"], "create_entry")
         self.assertEqual(
             res["data"],
-            {CONF_HOST: "example.com", CONF_PORT: 9956, CONF_SCAN_INTERVAL: 60},
+            {
+                sps_const.CONF_CONNECTION_MODE: sps_const.CONNECTION_MODE_CLOUD,
+                sps_const.CONF_LISTEN_HOST: sps_const.DEFAULT_LISTEN_HOST,
+                sps_const.CONF_LISTEN_PORT: sps_const.DEFAULT_LISTEN_PORT,
+                CONF_HOST: "example.com",
+                CONF_PORT: 9956,
+                CONF_SCAN_INTERVAL: 60,
+            },
         )
 
 
@@ -815,7 +836,7 @@ class TestSPS04And05ProtocolAndDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     def test_manifest_version_bumped(self) -> None:
         manifest = json.loads((COMPONENT_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "0.3.1")
+        self.assertEqual(manifest["version"], "0.4.0")
 
 
 if __name__ == "__main__":

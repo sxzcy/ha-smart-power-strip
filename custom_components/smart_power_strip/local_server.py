@@ -24,6 +24,7 @@ from .protocol import (
     CannotConnect,
     DeviceState,
     ProtocolError,
+    SmartStripError,
     apply_feed_config_frame,
     build_device_time_sync_frame,
     build_feed_query_frame,
