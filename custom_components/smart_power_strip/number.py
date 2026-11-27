@@ -22,6 +22,9 @@ from .const import (
     DOMAIN,
     FEED_MAX_MINUTES,
     FEED_MIN_MINUTES,
+    HEATER_MAX_TEMP_C,
+    HEATER_MIN_TEMP_C,
+    HEATER_TEMP_STEP_C,
     TEMP_CALIBRATION_MAX_DELTA_C,
     TEMP_CALIBRATION_STEP_C,
     WARN_HIGH_MAX_TEMP_C,
@@ -102,7 +105,29 @@ async def _set_temp_calibration_offset(
     await coordinator.async_set_temperature_calibration(standard_temp)
 
 
+async def _set_heat_target(
+    coordinator: SmartStripCoordinator,
+    _state: DeviceState,
+    value: float,
+) -> None:
+    await coordinator.async_set_heat_target_temperature(value)
+
+
 NUMBERS: tuple[SmartStripNumberDescription, ...] = (
+    SmartStripNumberDescription(
+        key="heat_target_temperature_set",
+        translation_key="heat_target_temperature_set",
+        native_min_value=HEATER_MIN_TEMP_C,
+        native_max_value=HEATER_MAX_TEMP_C,
+        native_step=HEATER_TEMP_STEP_C,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=NumberDeviceClass.TEMPERATURE,
+        mode=NumberMode.BOX,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:thermometer-auto",
+        value_fn=lambda state: state.heat_target_temperature_c,
+        set_fn=_set_heat_target,
+    ),
     SmartStripNumberDescription(
         key="warning_low_temperature_set",
         translation_key="warning_low_temperature_set",

@@ -22,7 +22,7 @@ class SmartStripSwitchDescription(SwitchEntityDescription):
     """Describes a smart strip switch entity."""
 
     relay_number: int | None = None
-    is_sterilizer: bool = False
+    is_heater_power: bool = False
     is_feeding_mode: bool = False
     is_temperature_alarm: bool = False
     auto_recovery_channel: int | None = None
@@ -54,10 +54,10 @@ SWITCHES: tuple[SmartStripSwitchDescription, ...] = (
         icon="mdi:power-socket-au",
     ),
     SmartStripSwitchDescription(
-        key="sterilizer_lamp",
-        translation_key="sterilizer_lamp",
-        is_sterilizer=True,
-        icon="mdi:lightbulb-outline",
+        key="heater_power",
+        translation_key="heater_power",
+        is_heater_power=True,
+        icon="mdi:radiator",
     ),
 )
 
@@ -122,8 +122,11 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
         state = self.coordinator.data
         if state is None:
             return None
-        if self.entity_description.is_sterilizer:
-            return state.sterilizer_on
+        if self.entity_description.is_heater_power:
+            # SW10 Six_4F channel 7 wire semantics (verified via APK res/Pv.xml & live hardware):
+            # onoff7 == 0 -> HEAT mode (watertemp_hot, heater energized when water < target)
+            # onoff7 == 1 -> COOL mode (watertemp_cold, heater de-energized when water < target)
+            return not state.heating_relay
         if self.entity_description.is_feeding_mode:
             return state.feed_enabled
         if self.entity_description.is_temperature_alarm:
@@ -149,8 +152,9 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
     async def _async_set_state(self, enabled: bool) -> None:
         """Set the desired state through the coordinator."""
         try:
-            if self.entity_description.is_sterilizer:
-                await self.coordinator.async_set_sterilizer(enabled)
+            if self.entity_description.is_heater_power:
+                # enabled=True -> HEAT mode (wire value 0); enabled=False -> COOL/cut-off (wire value 1)
+                await self.coordinator.async_set_relay(7, not enabled)
             elif self.entity_description.is_feeding_mode:
                 await self.coordinator.async_trigger_feeding(enabled=enabled)
             elif self.entity_description.is_temperature_alarm:

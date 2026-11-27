@@ -64,11 +64,6 @@
         "name": "Pause linked outlets for 10 minutes"
       }
     },
-    "climate": {
-      "heater": {
-        "name": "Heater thermostat"
-      }
-    },
     "light": {
       "outlet_2_light": {
         "name": "Outlet 2 light"
@@ -78,6 +73,9 @@
       }
     },
     "number": {
+      "heat_target_temperature_set": {
+        "name": "Heater target temperature"
+      },
       "warning_low_temperature_set": {
         "name": "Low temperature alarm setting"
       },
@@ -145,8 +143,8 @@
       "relay_6": {
         "name": "Outlet 6"
       },
-      "sterilizer_lamp": {
-        "name": "Auxiliary lamp"
+      "heater_power": {
+        "name": "Heater"
       },
       "feeding_mode": {
         "name": "Feeding mode"

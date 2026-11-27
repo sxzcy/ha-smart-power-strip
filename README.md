@@ -1,4 +1,4 @@
-# Smart Power Strip (v1.0.0)
+# Smart Power Strip (v1.0.1)
 
 Home Assistant 自定义集成，用于接入玄朵 / iFish SW10（`Six_4F` 协议族）智能鱼缸插排，实现 **100% 脱离云端、纯本地局域网独有、全协议功能覆盖**，同时保留云端 Socket 兼容模式。
 
@@ -11,7 +11,7 @@ Home Assistant 自定义集成，用于接入玄朵 / iFish SW10（`Six_4F` 协�
   - 接收插排 10 秒主动推送全量帧（`0x08`）并即时刷新实体，自动响应上线本地时区授时帧（`0x01`）；
   - 支持原生 **UDP `333` `0x07` 服务改写服务**（`smart_power_strip.provision_local_server`），可直接把插排固件目标地址指向 Home Assistant 局域网 IP（无需依赖 DNS 劫持），配合路由器防火墙禁止插排出 WAN，实现物理级 100% 断云。
 - **完整硬件协议覆盖**：
-  - **恒温加热控制（`climate`）**：整合 7 号加热插孔开关（`0x03`）与加热棒目标水温写入（`0x0E`，内置 `15.0–34.0 °C` 安全限幅），实时展示 `heating / idle / off` 状态；
+  - **加热棒通道开关与目标温度（`switch` + `number`）**：实机与官方 APK 验证通道 7 在 `Six_4F` 固件中为温控模式位（`0` = 加热模式 / 给加热棒供电，`1` = 制冷模式 / 水温低于目标时断开供电）；集成已按正确极性映射为 `switch.heater_power`（开 = 加热通电，关 = 断电），并配套 `number.heat_target_temperature_set`（`0x0E`，`15.0–34.0 °C` 安全限幅）；
   - **高低温报警（`0x05`）**：提供报警总开关（`switch`）、低温/高温阈值可调实体（`number`，支持 `low < high` 校验）及实时触发二元传感器（`binary_sensor`）；
   - **一键喂食停泵完整控制（`0x0C` + `0x15 sub=0x09`）**：支持一键开启与提前取消（`switch.feeding_mode`），并支持自定义停泵时长（`1–60` 分钟）与参与通道掩码（通道 1–6）；
   - **水温探头硬件校准（`0x16/0x15 sub=0x0B`）**：读取探头原始温度与偏差，支持按偏差数值实体或标准温度服务校准（`±5.0 °C` 保护）及一键归零；
@@ -27,14 +27,13 @@ Home Assistant 自定义集成，用于接入玄朵 / iFish SW10（`Six_4F` 协�
 
 | 平台 | 实体 Key | 说明 |
 | --- | --- | --- |
-| `climate` | `heater` | 加热棒恒温器（7 号插孔 + `0x0E` 目标水温，`15.0–34.0 °C` 限幅） |
-| `switch` | `relay_1`, `relay_3`, `relay_4`, `relay_6`, `sterilizer_lamp` | 插孔 1/3/4/6 与辅助灯（兼容旧版） |
+| `switch` | `relay_1`, `relay_3`, `relay_4`, `relay_6`, `heater_power` | 插孔 1/3/4/6 与 7 号加热棒开关（`on` = 加热通电 `0`，`off` = 断电 `1`） |
 | `switch` | `feeding_mode` | 喂食停泵模式（开 = 触发，关 = 提前取消 `0x0C 0x00`） |
 | `switch` | `temperature_alarm` | 高低温报警总开关（配置类） |
 | `switch` | `auto_recovery_ch1`..`auto_recovery_ch6` | 通道 1–6 10 分钟防误关自恢复开关（配置类） |
 | `light` | `deng_1`, `di_wu_tong_dao` | 2 号 / 5 号灯控插孔（兼容旧版） |
 | `button` | `feed_now` | 一键停泵触发按钮（兼容旧版） |
-| `number` | `warning_low_temperature_set`, `warning_high_temperature_set` | 低/高温报警阈值设置（配置类） |
+| `number` | `heat_target_temperature_set`, `warning_low_temperature_set`, `warning_high_temperature_set` | 加热目标温度（`15.0–34.0 °C`）与低/高温报警阈值设置（配置类） |
 | `number` | `feed_duration_set`, `temperature_calibration` | 喂食停泵时长（1–60 分钟）与探头校准偏差（`±5.0 °C`） |
 | `binary_sensor` | `heating_active`, `temperature_alarm_active`, `local_connected` | 加热运行中、报警触发、本地直连在线状态 |
 | `sensor` | `water_temperature`, `heat_target_temperature`, `power`, `warning_low_temperature`, `warning_high_temperature`, `feed_duration`, `feed_select_mask`, `feed_status_mask`, `feed_summary_raw` | 原有核心与诊断传感器（兼容旧版） |

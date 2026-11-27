@@ -62,7 +62,6 @@ MODEL = "Smart Strip"
 PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
-    Platform.CLIMATE,
     Platform.LIGHT,
     Platform.NUMBER,
     Platform.SENSOR,

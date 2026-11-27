@@ -64,11 +64,6 @@
         "name": "联动插孔停用 10 分钟"
       }
     },
-    "climate": {
-      "heater": {
-        "name": "加热棒恒温"
-      }
-    },
     "light": {
       "outlet_2_light": {
         "name": "2 号灯控插孔"
@@ -78,6 +73,9 @@
       }
     },
     "number": {
+      "heat_target_temperature_set": {
+        "name": "加热棒目标温度"
+      },
       "warning_low_temperature_set": {
         "name": "低温报警阈值设置"
       },
@@ -145,8 +143,8 @@
       "relay_6": {
         "name": "6 号插孔"
       },
-      "sterilizer_lamp": {
-        "name": "辅助灯"
+      "heater_power": {
+        "name": "加热棒"
       },
       "feeding_mode": {
         "name": "喂食停泵模式"

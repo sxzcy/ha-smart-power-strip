@@ -24,7 +24,6 @@ from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 
 sps_init = importlib.import_module("custom_components.smart_power_strip")
 sps_binary = importlib.import_module("custom_components.smart_power_strip.binary_sensor")
-sps_climate = importlib.import_module("custom_components.smart_power_strip.climate")
 sps_const = importlib.import_module("custom_components.smart_power_strip.const")
 sps_coordinator = importlib.import_module("custom_components.smart_power_strip.coordinator")
 sps_diagnostics = importlib.import_module("custom_components.smart_power_strip.diagnostics")
@@ -305,33 +304,33 @@ class TestV1EntitiesAndServices(unittest.IsolatedAsyncioTestCase):
         coord.data = _make_base_state()
         return hass, coord
 
-    async def test_climate_heater_entity(self) -> None:
+    async def test_heater_power_switch_inverted_wire_semantics(self) -> None:
         _, coord = self._make_coord()
         coord.async_set_relay = AsyncMock()
-        coord.async_set_heat_target_temperature = AsyncMock()
 
-        heater = sps_climate.SmartStripHeaterClimate(coord)
-        self.assertEqual(heater.unique_id if hasattr(heater, "unique_id") else heater._attr_unique_id, f"{TEST_MAC}_heater")
-        self.assertEqual(heater.native_current_temperature, 26.5)
-        self.assertEqual(heater.native_target_temperature, 26.0)
-        self.assertEqual(heater.hvac_mode, HVACMode.HEAT)
-        self.assertEqual(heater.hvac_action, HVACAction.HEATING)
+        heater_desc = next(d for d in sps_switch.SWITCHES if d.key == "heater_power")
+        heater = sps_switch.SmartStripSwitch(coord, heater_desc)
+        self.assertEqual(heater._attr_unique_id, f"{TEST_MAC}_heater_power")
 
-        await heater.async_set_temperature(**{ATTR_TEMPERATURE: 25.5})
-        coord.async_set_heat_target_temperature.assert_awaited_once_with(25.5)
+        # Raw wire heating_relay=False (0 = HEAT mode) -> switch is_on=True
+        coord.data.heating_relay = False
+        self.assertTrue(heater.is_on)
 
-        await heater.async_turn_off()
+        # Raw wire heating_relay=True (1 = COOL mode / cut-off) -> switch is_on=False
+        coord.data.heating_relay = True
+        self.assertFalse(heater.is_on)
+
+        # turn_on sends relay 7 = False (wire 0); turn_off sends relay 7 = True (wire 1)
+        await heater.async_turn_on()
         coord.async_set_relay.assert_awaited_once_with(7, False)
 
-        # Idle state when relay is on but heating_status is False
-        coord.data.heating_status = False
-        self.assertEqual(heater.hvac_action, HVACAction.IDLE)
-        coord.data.heating_relay = False
-        self.assertEqual(heater.hvac_mode, HVACMode.OFF)
-        self.assertEqual(heater.hvac_action, HVACAction.OFF)
+        coord.async_set_relay.reset_mock()
+        await heater.async_turn_off()
+        coord.async_set_relay.assert_awaited_once_with(7, True)
 
     async def test_number_entities_validation_and_writes(self) -> None:
         _, coord = self._make_coord()
+        coord.async_set_heat_target_temperature = AsyncMock()
         coord.async_set_temperature_alarm_thresholds = AsyncMock()
         coord.async_set_feeding_config = AsyncMock()
         coord.async_set_temperature_calibration = AsyncMock()
@@ -339,6 +338,9 @@ class TestV1EntitiesAndServices(unittest.IsolatedAsyncioTestCase):
         numbers = {
             d.key: sps_number.SmartStripNumber(coord, d) for d in sps_number.NUMBERS
         }
+        await numbers["heat_target_temperature_set"].async_set_native_value(26.5)
+        coord.async_set_heat_target_temperature.assert_awaited_once_with(26.5)
+
         await numbers["warning_low_temperature_set"].async_set_native_value(22.0)
         coord.async_set_temperature_alarm_thresholds.assert_awaited_once_with(22.0, 30.0)
 
@@ -381,9 +383,11 @@ class TestV1EntitiesAndServices(unittest.IsolatedAsyncioTestCase):
         coord.data.water_temperature_c = 31.0
         self.assertTrue(bs["temperature_alarm_active"].is_on)
 
-        # When heater relay (ch7) is off, heating_active must be False even if firmware flag is True
+        # heating_active directly reflects firmware heatStatus (energized when onoff7=0 and water < target)
         coord.data.heating_relay = False
         coord.data.heating_status = True
+        self.assertTrue(bs["heating_active"].is_on)
+        coord.data.heating_status = False
         self.assertFalse(bs["heating_active"].is_on)
 
     async def test_extended_switches_and_sensors(self) -> None:

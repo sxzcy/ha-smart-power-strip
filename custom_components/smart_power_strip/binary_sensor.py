@@ -55,9 +55,7 @@ BINARY_SENSORS: tuple[SmartStripBinarySensorDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
         icon="mdi:radiator",
         value_fn=lambda coord: (
-            bool(coord.data.heating_relay and coord.data.heating_status)
-            if coord.data is not None
-            else None
+            coord.data.heating_status if coord.data is not None else None
         ),
     ),
     SmartStripBinarySensorDescription(

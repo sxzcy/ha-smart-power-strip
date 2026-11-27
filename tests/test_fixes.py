@@ -838,14 +838,14 @@ class TestSPS03EntityGuardsAndErrors(unittest.IsolatedAsyncioTestCase):
         coord.async_trigger_feeding = AsyncMock(side_effect=TimeoutError("timed out"))
 
         relay_switch = sps_switch.SmartStripSwitch(coord, sps_switch.SWITCHES[0])
-        sterilizer_switch = sps_switch.SmartStripSwitch(coord, sps_switch.SWITCHES[-1])
+        heater_switch = sps_switch.SmartStripSwitch(coord, sps_switch.SWITCHES[-1])
         relay_light = sps_light.SmartStripRelayLight(coord, sps_light.LIGHTS[0])
         feed_button = sps_button.SmartStripFeedButton(coord)
 
         with self.assertRaises(HomeAssistantError):
             await relay_switch.async_turn_on()
         with self.assertRaises(HomeAssistantError):
-            await sterilizer_switch.async_turn_off()
+            await heater_switch.async_turn_off()
         with self.assertRaises(HomeAssistantError):
             await relay_light.async_turn_on()
         with self.assertRaises(HomeAssistantError):
@@ -964,7 +964,7 @@ class TestSPS04And05ProtocolAndDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     def test_manifest_version_bumped(self) -> None:
         manifest = json.loads((COMPONENT_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.0.1")
 
 
 if __name__ == "__main__":

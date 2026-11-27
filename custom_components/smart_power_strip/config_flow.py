@@ -102,7 +102,7 @@ def _options_schema(entry: config_entries.ConfigEntry) -> vol.Schema:
 class SmartStripConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Smart Power Strip."""
 
-    VERSION = 2
+    VERSION = 3
 
     async def async_step_user(self, user_input: dict | None = None):
         """Handle the initial step."""

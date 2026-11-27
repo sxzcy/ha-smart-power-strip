@@ -565,9 +565,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Migrate old config entries."""
+    mac = entry.data[CONF_MAC]
     if entry.version < 2:
-        _remove_deprecated_entities(hass, entry.data[CONF_MAC])
+        _remove_deprecated_entities(hass, mac)
         hass.config_entries.async_update_entry(entry, version=2)
+    if entry.version < 3:
+        _remove_v1_0_1_deprecated_entities(hass, mac)
+        hass.config_entries.async_update_entry(entry, version=3)
 
     return True
 
@@ -577,5 +581,17 @@ def _remove_deprecated_entities(hass: HomeAssistant, mac: str) -> None:
     registry = er.async_get(hass)
     for suffix in REMOVED_UNIQUE_ID_SUFFIXES:
         entity_id = registry.async_get_entity_id("switch", DOMAIN, f"{mac}_{suffix}")
+        if entity_id is not None:
+            registry.async_remove(entity_id)
+
+
+def _remove_v1_0_1_deprecated_entities(hass: HomeAssistant, mac: str) -> None:
+    """Remove sterilizer_lamp and climate heater entities replaced in v1.0.1."""
+    registry = er.async_get(hass)
+    for domain_name, suffix in (
+        ("switch", "sterilizer_lamp"),
+        ("climate", "heater"),
+    ):
+        entity_id = registry.async_get_entity_id(domain_name, DOMAIN, f"{mac}_{suffix}")
         if entity_id is not None:
             registry.async_remove(entity_id)
