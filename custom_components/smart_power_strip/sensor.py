@@ -13,12 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    UnitOfEnergy,
-    UnitOfPower,
-    UnitOfTemperature,
-    UnitOfTime,
-)
+from homeassistant.const import UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -64,14 +59,6 @@ SENSORS: tuple[SmartStripSensorDescription, ...] = (
         value_fn=lambda state: state.heat_target_temperature_c,
     ),
     SmartStripSensorDescription(
-        key="power",
-        translation_key="power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda state: state.power_w,
-    ),
-    SmartStripSensorDescription(
         key="warning_low_temperature",
         translation_key="warning_low_temperature",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -94,27 +81,6 @@ SENSORS: tuple[SmartStripSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda state: state.feed_duration_minutes,
     ),
-    SmartStripSensorDescription(
-        key="feed_select_mask",
-        translation_key="feed_select_mask",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda state: state.feed_select_mask,
-        enabled_default=False,
-    ),
-    SmartStripSensorDescription(
-        key="feed_status_mask",
-        translation_key="feed_status_mask",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda state: state.feed_status_mask,
-        enabled_default=False,
-    ),
-    SmartStripSensorDescription(
-        key="feed_summary_raw",
-        translation_key="feed_summary_raw",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda state: state.feed_summary_raw,
-        enabled_default=False,
-    ),
 )
 
 EXTENDED_SENSORS: tuple[SmartStripSensorDescription, ...] = (
@@ -126,24 +92,6 @@ EXTENDED_SENSORS: tuple[SmartStripSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda state: state.raw_water_temperature_c,
-    ),
-    SmartStripSensorDescription(
-        key="energy_today",
-        translation_key="energy_today",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        value_fn=lambda state: state.energy_today_kwh,
-        enabled_default=False,
-    ),
-    SmartStripSensorDescription(
-        key="energy_month",
-        translation_key="energy_month",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        value_fn=lambda state: state.energy_month_kwh,
-        enabled_default=False,
     ),
     SmartStripSensorDescription(
         key="hardware_timers",
@@ -193,21 +141,10 @@ class SmartStripSensor(SmartStripEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose protocol diagnostics and structured hardware timer summaries."""
+        """Expose structured hardware timer and feeding summaries."""
         state: DeviceState | None = self.coordinator.data
         if state is None:
             return None
-
-        if self.entity_description.key == "feed_summary_raw":
-            return {
-                "heating_status": state.heating_status,
-                "heating_relay": state.heating_relay,
-                "warning_enabled": state.warning_enabled,
-                "feed_enabled": state.feed_enabled,
-                "energy_unsupported_placeholder": state.energy_unsupported_placeholder,
-                "raw_main_length": len(state.raw_main_hex or "") // 2,
-                "raw_feed_length": len(state.raw_feed_hex or "") // 2,
-            }
 
         if self.entity_description.key == "hardware_timers":
             select_map = decode_feed_channel_mask(state.feed_select_mask)

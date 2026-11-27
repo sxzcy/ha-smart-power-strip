@@ -59,11 +59,6 @@
         "name": "本地直连状态"
       }
     },
-    "button": {
-      "feed_now": {
-        "name": "联动插孔停用 10 分钟"
-      }
-    },
     "light": {
       "outlet_2_light": {
         "name": "2 号灯控插孔"
@@ -93,20 +88,8 @@
       "feed_duration": {
         "name": "停用时长"
       },
-      "feed_select_mask": {
-        "name": "停用选择掩码"
-      },
-      "feed_status_mask": {
-        "name": "停用状态掩码"
-      },
-      "feed_summary_raw": {
-        "name": "原始停用状态"
-      },
       "heat_target_temperature": {
         "name": "目标温度"
-      },
-      "power": {
-        "name": "当前功率"
       },
       "warning_high_temperature": {
         "name": "高温报警阈值"
@@ -119,12 +102,6 @@
       },
       "raw_water_temperature": {
         "name": "探头原始水温"
-      },
-      "energy_today": {
-        "name": "今日电量"
-      },
-      "energy_month": {
-        "name": "当月电量"
       },
       "hardware_timers": {
         "name": "硬件定时通道数"

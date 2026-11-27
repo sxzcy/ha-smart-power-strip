@@ -59,11 +59,6 @@
         "name": "Local connection"
       }
     },
-    "button": {
-      "feed_now": {
-        "name": "Pause linked outlets for 10 minutes"
-      }
-    },
     "light": {
       "outlet_2_light": {
         "name": "Outlet 2 light"
@@ -93,20 +88,8 @@
       "feed_duration": {
         "name": "Pause duration"
       },
-      "feed_select_mask": {
-        "name": "Pause selection mask"
-      },
-      "feed_status_mask": {
-        "name": "Pause status mask"
-      },
-      "feed_summary_raw": {
-        "name": "Raw pause status"
-      },
       "heat_target_temperature": {
         "name": "Target temperature"
-      },
-      "power": {
-        "name": "Current power"
       },
       "warning_high_temperature": {
         "name": "High temperature alarm threshold"
@@ -119,12 +102,6 @@
       },
       "raw_water_temperature": {
         "name": "Raw probe temperature"
-      },
-      "energy_today": {
-        "name": "Energy today"
-      },
-      "energy_month": {
-        "name": "Energy this month"
       },
       "hardware_timers": {
         "name": "Active hardware timers"

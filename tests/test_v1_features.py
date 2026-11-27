@@ -417,8 +417,6 @@ class TestV1EntitiesAndServices(unittest.IsolatedAsyncioTestCase):
             d.key: sps_sensor.SmartStripSensor(coord, d)
             for d in sps_sensor.EXTENDED_SENSORS
         }
-        self.assertFalse(ext_sen["energy_today"]._attr_entity_registry_enabled_default)
-        self.assertFalse(ext_sen["energy_month"]._attr_entity_registry_enabled_default)
         self.assertEqual(ext_sen["raw_water_temperature"].native_value, 26.5)
         # ch4=auto_recovery, ch5=schedule -> 2 active timer channels
         self.assertEqual(ext_sen["hardware_timers"].native_value, 2)

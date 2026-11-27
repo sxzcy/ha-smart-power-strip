@@ -1,4 +1,4 @@
-# Smart Power Strip (v1.0.1)
+# Smart Power Strip (v1.0.2)
 
 Home Assistant 自定义集成，用于接入玄朵 / iFish SW10（`Six_4F` 协议族）智能鱼缸插排，实现 **100% 脱离云端、纯本地局域网独有、全协议功能覆盖**，同时保留云端 Socket 兼容模式。
 
@@ -32,12 +32,10 @@ Home Assistant 自定义集成，用于接入玄朵 / iFish SW10（`Six_4F` 协�
 | `switch` | `temperature_alarm` | 高低温报警总开关（配置类） |
 | `switch` | `auto_recovery_ch1`..`auto_recovery_ch6` | 通道 1–6 10 分钟防误关自恢复开关（配置类） |
 | `light` | `deng_1`, `di_wu_tong_dao` | 2 号 / 5 号灯控插孔（兼容旧版） |
-| `button` | `feed_now` | 一键停泵触发按钮（兼容旧版） |
 | `number` | `heat_target_temperature_set`, `warning_low_temperature_set`, `warning_high_temperature_set` | 加热目标温度（`15.0–34.0 °C`）与低/高温报警阈值设置（配置类） |
 | `number` | `feed_duration_set`, `temperature_calibration` | 喂食停泵时长（1–60 分钟）与探头校准偏差（`±5.0 °C`） |
 | `binary_sensor` | `heating_active`, `temperature_alarm_active`, `local_connected` | 加热运行中、报警触发、本地直连在线状态 |
-| `sensor` | `water_temperature`, `heat_target_temperature`, `power`, `warning_low_temperature`, `warning_high_temperature`, `feed_duration`, `feed_select_mask`, `feed_status_mask`, `feed_summary_raw` | 原有核心与诊断传感器（兼容旧版） |
-| `sensor` | `raw_water_temperature`, `hardware_timers`, `energy_today`（默认禁用）, `energy_month`（默认禁用） | 探头原始水温、硬件定时汇总（属性含 6 路完整定时与喂食通道）、今日/当月电量 |
+| `sensor` | `water_temperature`, `raw_water_temperature`, `heat_target_temperature`, `warning_low_temperature`, `warning_high_temperature`, `feed_duration`, `hardware_timers` | 水温/探头原始水温、目标温度、报警阈值、停泵时长及硬件定时汇总（属性含 6 路完整定时与喂食通道） |
 
 ## 服务清单
 

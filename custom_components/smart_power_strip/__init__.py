@@ -572,6 +572,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version < 3:
         _remove_v1_0_1_deprecated_entities(hass, mac)
         hass.config_entries.async_update_entry(entry, version=3)
+    if entry.version < 4:
+        _remove_v1_0_2_deprecated_entities(hass, mac)
+        hass.config_entries.async_update_entry(entry, version=4)
 
     return True
 
@@ -591,6 +594,23 @@ def _remove_v1_0_1_deprecated_entities(hass: HomeAssistant, mac: str) -> None:
     for domain_name, suffix in (
         ("switch", "sterilizer_lamp"),
         ("climate", "heater"),
+    ):
+        entity_id = registry.async_get_entity_id(domain_name, DOMAIN, f"{mac}_{suffix}")
+        if entity_id is not None:
+            registry.async_remove(entity_id)
+
+
+def _remove_v1_0_2_deprecated_entities(hass: HomeAssistant, mac: str) -> None:
+    """Remove unused button, placeholder power/energy, and raw mask sensors in v1.0.2."""
+    registry = er.async_get(hass)
+    for domain_name, suffix in (
+        ("button", "feed_now"),
+        ("sensor", "power"),
+        ("sensor", "energy_today"),
+        ("sensor", "energy_month"),
+        ("sensor", "feed_select_mask"),
+        ("sensor", "feed_status_mask"),
+        ("sensor", "feed_summary_raw"),
     ):
         entity_id = registry.async_get_entity_id(domain_name, DOMAIN, f"{mac}_{suffix}")
         if entity_id is not None:

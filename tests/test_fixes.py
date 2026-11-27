@@ -561,7 +561,6 @@ from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 from homeassistant.helpers.update_coordinator import UpdateFailed  # noqa: E402
 
 sps_init = importlib.import_module("custom_components.smart_power_strip")
-sps_button = importlib.import_module("custom_components.smart_power_strip.button")
 sps_config_flow = importlib.import_module(
     "custom_components.smart_power_strip.config_flow"
 )
@@ -819,28 +818,25 @@ class TestSPS03EntityGuardsAndErrors(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(ent.available)
             self.assertIsNone(ent.is_on)
 
-        btn = sps_button.SmartStripFeedButton(coord)
-        self.assertFalse(btn.available)
-
         # Once data arrives, entities become available and return values
         coord.data = _sample_state()
-        raw_sensor = sps_sensor.SmartStripSensor(coord, sps_sensor.SENSORS[-1])
-        self.assertTrue(raw_sensor.available)
-        self.assertEqual(raw_sensor.native_value, 4)
-        self.assertIsInstance(raw_sensor.extra_state_attributes, dict)
+        temp_sensor = sps_sensor.SmartStripSensor(coord, sps_sensor.SENSORS[0])
+        self.assertTrue(temp_sensor.available)
+        self.assertEqual(temp_sensor.native_value, 25.4)
+        timers_sensor = sps_sensor.SmartStripSensor(coord, sps_sensor.EXTENDED_SENSORS[-1])
+        self.assertIsInstance(timers_sensor.extra_state_attributes, dict)
 
     async def test_control_entities_raise_homeassistant_error(self) -> None:
         coord = self._make_coordinator(data=_sample_state())
         coord.async_set_relay = AsyncMock(
             side_effect=sps_protocol.CannotConnect("socket failed")
         )
-        coord.async_set_sterilizer = AsyncMock(side_effect=OSError("reset"))
         coord.async_trigger_feeding = AsyncMock(side_effect=TimeoutError("timed out"))
 
         relay_switch = sps_switch.SmartStripSwitch(coord, sps_switch.SWITCHES[0])
         heater_switch = sps_switch.SmartStripSwitch(coord, sps_switch.SWITCHES[-1])
+        feeding_switch = sps_switch.SmartStripSwitch(coord, sps_switch.EXTENDED_SWITCHES[0])
         relay_light = sps_light.SmartStripRelayLight(coord, sps_light.LIGHTS[0])
-        feed_button = sps_button.SmartStripFeedButton(coord)
 
         with self.assertRaises(HomeAssistantError):
             await relay_switch.async_turn_on()
@@ -849,7 +845,7 @@ class TestSPS03EntityGuardsAndErrors(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HomeAssistantError):
             await relay_light.async_turn_on()
         with self.assertRaises(HomeAssistantError):
-            await feed_button.async_press()
+            await feeding_switch.async_turn_on()
 
 
 class TestSPS04And05ProtocolAndDiagnostics(unittest.IsolatedAsyncioTestCase):
@@ -964,7 +960,7 @@ class TestSPS04And05ProtocolAndDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     def test_manifest_version_bumped(self) -> None:
         manifest = json.loads((COMPONENT_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "1.0.1")
+        self.assertEqual(manifest["version"], "1.0.2")
 
 
 if __name__ == "__main__":
