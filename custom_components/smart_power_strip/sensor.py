@@ -13,15 +13,20 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfPower, UnitOfTemperature, UnitOfTime
+from homeassistant.const import (
+    UnitOfEnergy,
+    UnitOfPower,
+    UnitOfTemperature,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import DOMAIN, TIMER_CHANNELS, TIMER_MODE_MANUAL
 from .coordinator import SmartStripCoordinator
 from .entity import SmartStripEntity
-from .protocol import DeviceState
+from .protocol import DeviceState, decode_feed_channel_mask
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -30,6 +35,15 @@ class SmartStripSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[DeviceState], Any]
     enabled_default: bool = True
+
+
+def _active_timer_channel_count(state: DeviceState) -> int:
+    """Count channels 1..6 currently in a non-manual hardware timer mode."""
+    return sum(
+        1
+        for ch in TIMER_CHANNELS
+        if state.channel_timer_modes.get(ch, TIMER_MODE_MANUAL) != TIMER_MODE_MANUAL
+    )
 
 
 SENSORS: tuple[SmartStripSensorDescription, ...] = (
@@ -103,6 +117,43 @@ SENSORS: tuple[SmartStripSensorDescription, ...] = (
     ),
 )
 
+EXTENDED_SENSORS: tuple[SmartStripSensorDescription, ...] = (
+    SmartStripSensorDescription(
+        key="raw_water_temperature",
+        translation_key="raw_water_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda state: state.raw_water_temperature_c,
+    ),
+    SmartStripSensorDescription(
+        key="energy_today",
+        translation_key="energy_today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=lambda state: state.energy_today_kwh,
+        enabled_default=False,
+    ),
+    SmartStripSensorDescription(
+        key="energy_month",
+        translation_key="energy_month",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=lambda state: state.energy_month_kwh,
+        enabled_default=False,
+    ),
+    SmartStripSensorDescription(
+        key="hardware_timers",
+        translation_key="hardware_timers",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:calendar-clock",
+        value_fn=_active_timer_channel_count,
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -112,7 +163,8 @@ async def async_setup_entry(
     """Set up smart strip sensor entities."""
     coordinator: SmartStripCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        SmartStripSensor(coordinator, description) for description in SENSORS
+        SmartStripSensor(coordinator, description)
+        for description in (*SENSORS, *EXTENDED_SENSORS)
     )
 
 
@@ -141,18 +193,41 @@ class SmartStripSensor(SmartStripEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose raw protocol frames on one diagnostic sensor."""
-        if self.entity_description.key != "feed_summary_raw":
-            return None
-
+        """Expose protocol diagnostics and structured hardware timer summaries."""
         state: DeviceState | None = self.coordinator.data
         if state is None:
             return None
-        return {
-            "heating_status": state.heating_status,
-            "heating_relay": state.heating_relay,
-            "warning_enabled": state.warning_enabled,
-            "feed_enabled": state.feed_enabled,
-            "raw_main_length": len(state.raw_main_hex or "") // 2,
-            "raw_feed_length": len(state.raw_feed_hex or "") // 2,
-        }
+
+        if self.entity_description.key == "feed_summary_raw":
+            return {
+                "heating_status": state.heating_status,
+                "heating_relay": state.heating_relay,
+                "warning_enabled": state.warning_enabled,
+                "feed_enabled": state.feed_enabled,
+                "energy_unsupported_placeholder": state.energy_unsupported_placeholder,
+                "raw_main_length": len(state.raw_main_hex or "") // 2,
+                "raw_feed_length": len(state.raw_feed_hex or "") // 2,
+            }
+
+        if self.entity_description.key == "hardware_timers":
+            select_map = decode_feed_channel_mask(state.feed_select_mask)
+            status_map = decode_feed_channel_mask(state.feed_status_mask)
+            channels_info: dict[str, Any] = {}
+            for ch in TIMER_CHANNELS:
+                schedules = [
+                    slot.as_dict() for slot in state.channel_schedules.get(ch, [])
+                ]
+                cycle = state.channel_cycles.get(ch)
+                channels_info[f"ch{ch}"] = {
+                    "mode": state.channel_timer_modes.get(ch, "unknown"),
+                    "mode_raw": state.channel_timer_mode_raw.get(ch),
+                    "schedules": schedules,
+                    "cycle": cycle.as_dict() if cycle is not None else None,
+                }
+            return {
+                "channels": channels_info,
+                "feed_select_channels": [ch for ch, on in select_map.items() if on],
+                "feed_turn_on_channels": [ch for ch, on in status_map.items() if on],
+            }
+
+        return None

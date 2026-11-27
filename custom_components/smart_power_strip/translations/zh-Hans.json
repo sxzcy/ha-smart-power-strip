@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "添加 Smart Power Strip",
-        "description": "接入智能鱼缸插排，支持本地直连服务（local，推荐：在路由器将 www.ifish7.com 本地 DNS 指向 Home Assistant）与云端模式（cloud）。安全提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录，请避免公开暴露设备 MAC。",
+        "description": "接入智能鱼缸插排，支持本地直连服务（local，推荐：通过 UDP 0x07 改写设备直连 IP 或将路由器 www.ifish7.com 本地 DNS 指向 Home Assistant）与云端模式（cloud）。安全提示：厂商云端协议使用明文 TCP 且以设备 MAC + 时间戳登录，请避免公开暴露设备 MAC。",
         "data": {
           "mac": "设备 MAC",
           "name": "名称",
@@ -48,9 +48,25 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "heating_active": {
+        "name": "正在加热"
+      },
+      "temperature_alarm_active": {
+        "name": "高低温报警触发"
+      },
+      "local_connected": {
+        "name": "本地直连状态"
+      }
+    },
     "button": {
       "feed_now": {
         "name": "联动插孔停用 10 分钟"
+      }
+    },
+    "climate": {
+      "heater": {
+        "name": "加热棒恒温"
       }
     },
     "light": {
@@ -59,6 +75,20 @@
       },
       "outlet_5_light": {
         "name": "5 号灯控插孔"
+      }
+    },
+    "number": {
+      "warning_low_temperature_set": {
+        "name": "低温报警阈值设置"
+      },
+      "warning_high_temperature_set": {
+        "name": "高温报警阈值设置"
+      },
+      "feed_duration_set": {
+        "name": "喂食停泵时长设置"
+      },
+      "temperature_calibration": {
+        "name": "水温探头校准偏差"
       }
     },
     "sensor": {
@@ -88,6 +118,18 @@
       },
       "water_temperature": {
         "name": "水温"
+      },
+      "raw_water_temperature": {
+        "name": "探头原始水温"
+      },
+      "energy_today": {
+        "name": "今日电量"
+      },
+      "energy_month": {
+        "name": "当月电量"
+      },
+      "hardware_timers": {
+        "name": "硬件定时通道数"
       }
     },
     "switch": {
@@ -105,6 +147,30 @@
       },
       "sterilizer_lamp": {
         "name": "辅助灯"
+      },
+      "feeding_mode": {
+        "name": "喂食停泵模式"
+      },
+      "temperature_alarm": {
+        "name": "高低温报警开关"
+      },
+      "auto_recovery_ch1": {
+        "name": "1 号插孔防误关自恢复（10 分钟）"
+      },
+      "auto_recovery_ch2": {
+        "name": "2 号插孔防误关自恢复（10 分钟）"
+      },
+      "auto_recovery_ch3": {
+        "name": "3 号插孔防误关自恢复（10 分钟）"
+      },
+      "auto_recovery_ch4": {
+        "name": "4 号插孔防误关自恢复（10 分钟）"
+      },
+      "auto_recovery_ch5": {
+        "name": "5 号插孔防误关自恢复（10 分钟）"
+      },
+      "auto_recovery_ch6": {
+        "name": "6 号插孔防误关自恢复（10 分钟）"
       }
     }
   }

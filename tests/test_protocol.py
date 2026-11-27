@@ -1,19 +1,16 @@
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import sys
 import unittest
 from pathlib import Path
 
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
+import test_fixes  # noqa: E402, F401
 
-ROOT = Path(__file__).resolve().parents[1]
-PROTOCOL_PATH = ROOT / "custom_components" / "smart_power_strip" / "protocol.py"
-SPEC = importlib.util.spec_from_file_location("smart_strip_protocol", PROTOCOL_PATH)
-assert SPEC is not None
-protocol = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-sys.modules[SPEC.name] = protocol
-SPEC.loader.exec_module(protocol)
+protocol = importlib.import_module("custom_components.smart_power_strip.protocol")
 
 
 def _frame(mac: str, check_code: int, payload: bytes) -> bytes:

@@ -18,6 +18,7 @@ from .const import (
     DEFAULT_LISTEN_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    TIMER_CHANNELS,
 )
 from .coordinator import SmartStripCoordinator
 from .local_server import SmartStripLocalClient
@@ -49,6 +50,7 @@ async def async_get_config_entry_diagnostics(
     if coordinator is not None:
         coordinator_info = {
             "connection_mode": coordinator.connection_mode,
+            "is_local_connected": coordinator.is_local_connected,
             "last_update_success": coordinator.last_update_success,
             "consecutive_failures": coordinator.consecutive_failures,
             "update_interval_seconds": (
@@ -100,10 +102,15 @@ def _state_diagnostics(state: DeviceState | None) -> dict[str, Any] | None:
         "heating_status": state.heating_status,
         "heating_relay": state.heating_relay,
         "water_temperature_c": state.water_temperature_c,
+        "raw_water_temperature_c": state.raw_water_temperature_c,
+        "temp_calibration_offset_c": state.temp_calibration_offset_c,
         "heat_target_temperature_c": state.heat_target_temperature_c,
         "sterilizer_on": state.sterilizer_on,
         "feed_summary_raw": state.feed_summary_raw,
         "power_w": state.power_w,
+        "energy_today_kwh": state.energy_today_kwh,
+        "energy_month_kwh": state.energy_month_kwh,
+        "energy_unsupported_placeholder": state.energy_unsupported_placeholder,
         "warning_enabled": state.warning_enabled,
         "warning_low_temperature_c": state.warning_low_temperature_c,
         "warning_high_temperature_c": state.warning_high_temperature_c,
@@ -111,6 +118,21 @@ def _state_diagnostics(state: DeviceState | None) -> dict[str, Any] | None:
         "feed_duration_minutes": state.feed_duration_minutes,
         "feed_select_mask": state.feed_select_mask,
         "feed_status_mask": state.feed_status_mask,
+        "channel_timer_modes": {
+            f"ch{ch}": state.channel_timer_modes.get(ch) for ch in TIMER_CHANNELS
+        },
+        "channel_schedules": {
+            f"ch{ch}": [slot.as_dict() for slot in state.channel_schedules.get(ch, [])]
+            for ch in TIMER_CHANNELS
+        },
+        "channel_cycles": {
+            f"ch{ch}": (
+                state.channel_cycles[ch].as_dict()
+                if ch in state.channel_cycles
+                else None
+            )
+            for ch in TIMER_CHANNELS
+        },
         "raw_main_length": len(state.raw_main_hex or "") // 2,
         "raw_feed_length": len(state.raw_feed_hex or "") // 2,
     }

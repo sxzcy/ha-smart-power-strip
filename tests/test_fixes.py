@@ -141,6 +141,7 @@ def _install_stubs() -> None:
     _pkg("homeassistant.helpers")
 
     const = _mod("homeassistant.const")
+    const.ATTR_TEMPERATURE = "temperature"
     const.CONF_HOST = "host"
     const.CONF_MAC = "mac"
     const.CONF_NAME = "name"
@@ -148,10 +149,16 @@ def _install_stubs() -> None:
     const.CONF_SCAN_INTERVAL = "scan_interval"
 
     class Platform:
+        BINARY_SENSOR = "binary_sensor"
         BUTTON = "button"
+        CLIMATE = "climate"
         LIGHT = "light"
+        NUMBER = "number"
         SENSOR = "sensor"
         SWITCH = "switch"
+
+    class UnitOfEnergy:
+        KILO_WATT_HOUR = "kWh"
 
     class UnitOfPower:
         WATT = "W"
@@ -163,17 +170,58 @@ def _install_stubs() -> None:
         MINUTES = "min"
 
     const.Platform = Platform
+    const.UnitOfEnergy = UnitOfEnergy
     const.UnitOfPower = UnitOfPower
     const.UnitOfTemperature = UnitOfTemperature
     const.UnitOfTime = UnitOfTime
 
     core = _mod("homeassistant.core")
 
+    class ServiceCall:
+        def __init__(self, domain: str, service: str, data: dict[str, Any] | None = None) -> None:
+            self.domain = domain
+            self.service = service
+            self.data = data or {}
+
+    class _ServiceRegistry:
+        def __init__(self) -> None:
+            self._handlers: dict[tuple[str, str], tuple[Any, Any]] = {}
+
+        def async_register(
+            self,
+            domain: str,
+            service: str,
+            handler: Any,
+            schema: Any = None,
+        ) -> None:
+            self._handlers[(domain, service)] = (handler, schema)
+
+        def async_remove(self, domain: str, service: str) -> None:
+            self._handlers.pop((domain, service), None)
+
+        def has_service(self, domain: str, service: str) -> bool:
+            return (domain, service) in self._handlers
+
+        async def async_call(
+            self,
+            domain: str,
+            service: str,
+            service_data: dict[str, Any] | None = None,
+            blocking: bool = True,
+        ) -> None:
+            handler, schema = self._handlers[(domain, service)]
+            payload = dict(service_data or {})
+            if schema is not None:
+                payload = schema(payload)
+            await handler(ServiceCall(domain, service, payload))
+
     class HomeAssistant:
         def __init__(self) -> None:
             self.data: dict[str, Any] = {}
+            self.services = _ServiceRegistry()
 
     core.HomeAssistant = HomeAssistant
+    core.ServiceCall = ServiceCall
     core.callback = lambda fn: fn
 
     exceptions = _mod("homeassistant.exceptions")
@@ -295,6 +343,7 @@ def _install_stubs() -> None:
     entity_mod = _mod("homeassistant.helpers.entity")
 
     class EntityCategory:
+        CONFIG = "config"
         DIAGNOSTIC = "diagnostic"
 
     entity_mod.EntityCategory = EntityCategory
@@ -379,11 +428,13 @@ def _install_stubs() -> None:
     sensor_mod = _mod("homeassistant.components.sensor")
 
     class SensorDeviceClass:
+        ENERGY = "energy"
         TEMPERATURE = "temperature"
         POWER = "power"
 
     class SensorStateClass:
         MEASUREMENT = "measurement"
+        TOTAL_INCREASING = "total_increasing"
 
     @dataclass(frozen=True, kw_only=True)
     class SensorEntityDescription:
@@ -393,6 +444,7 @@ def _install_stubs() -> None:
         device_class: str | None = None
         state_class: str | None = None
         entity_category: str | None = None
+        icon: str | None = None
 
     class SensorEntity:
         pass
@@ -409,12 +461,88 @@ def _install_stubs() -> None:
         key: str
         translation_key: str | None = None
         icon: str | None = None
+        entity_category: str | None = None
 
     class SwitchEntity:
         pass
 
     switch_mod.SwitchEntity = SwitchEntity
     switch_mod.SwitchEntityDescription = SwitchEntityDescription
+
+    binary_sensor_mod = _mod("homeassistant.components.binary_sensor")
+
+    class BinarySensorDeviceClass:
+        CONNECTIVITY = "connectivity"
+        PROBLEM = "problem"
+        RUNNING = "running"
+
+    @dataclass(frozen=True, kw_only=True)
+    class BinarySensorEntityDescription:
+        key: str
+        translation_key: str | None = None
+        device_class: str | None = None
+        entity_category: str | None = None
+        icon: str | None = None
+
+    class BinarySensorEntity:
+        pass
+
+    binary_sensor_mod.BinarySensorDeviceClass = BinarySensorDeviceClass
+    binary_sensor_mod.BinarySensorEntity = BinarySensorEntity
+    binary_sensor_mod.BinarySensorEntityDescription = BinarySensorEntityDescription
+
+    climate_mod = _mod("homeassistant.components.climate")
+
+    class ClimateEntityFeature:
+        TARGET_TEMPERATURE = 1
+        TURN_OFF = 128
+        TURN_ON = 256
+
+    class HVACAction:
+        OFF = "off"
+        HEATING = "heating"
+        IDLE = "idle"
+
+    class HVACMode:
+        OFF = "off"
+        HEAT = "heat"
+
+    class ClimateEntity:
+        pass
+
+    climate_mod.ClimateEntity = ClimateEntity
+    climate_mod.ClimateEntityFeature = ClimateEntityFeature
+    climate_mod.HVACAction = HVACAction
+    climate_mod.HVACMode = HVACMode
+
+    number_mod = _mod("homeassistant.components.number")
+
+    class NumberDeviceClass:
+        TEMPERATURE = "temperature"
+
+    class NumberMode:
+        BOX = "box"
+
+    @dataclass(frozen=True, kw_only=True)
+    class NumberEntityDescription:
+        key: str
+        translation_key: str | None = None
+        native_min_value: float | None = None
+        native_max_value: float | None = None
+        native_step: float | None = None
+        native_unit_of_measurement: str | None = None
+        device_class: str | None = None
+        mode: str | None = None
+        entity_category: str | None = None
+        icon: str | None = None
+
+    class NumberEntity:
+        pass
+
+    number_mod.NumberDeviceClass = NumberDeviceClass
+    number_mod.NumberMode = NumberMode
+    number_mod.NumberEntity = NumberEntity
+    number_mod.NumberEntityDescription = NumberEntityDescription
 
 
 _install_stubs()
@@ -836,7 +964,7 @@ class TestSPS04And05ProtocolAndDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     def test_manifest_version_bumped(self) -> None:
         manifest = json.loads((COMPONENT_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "0.4.0")
+        self.assertEqual(manifest["version"], "1.0.0")
 
 
 if __name__ == "__main__":

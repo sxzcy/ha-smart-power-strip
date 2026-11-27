@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add Smart Power Strip",
-        "description": "Connect a smart power strip via Local Direct Server (recommended: point router DNS www.ifish7.com to Home Assistant) or legacy Cloud Socket. Security notice: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login; avoid exposing your device MAC publicly.",
+        "description": "Connect a smart power strip via Local Direct Server (recommended: repoint the strip via UDP 0x07 or point router DNS www.ifish7.com to Home Assistant) or legacy Cloud Socket. Security notice: the vendor cloud protocol uses plaintext TCP with MAC + timestamp login; avoid exposing your device MAC publicly.",
         "data": {
           "mac": "Device MAC",
           "name": "Name",
@@ -48,9 +48,25 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "heating_active": {
+        "name": "Heating active"
+      },
+      "temperature_alarm_active": {
+        "name": "Temperature alarm active"
+      },
+      "local_connected": {
+        "name": "Local connection"
+      }
+    },
     "button": {
       "feed_now": {
         "name": "Pause linked outlets for 10 minutes"
+      }
+    },
+    "climate": {
+      "heater": {
+        "name": "Heater thermostat"
       }
     },
     "light": {
@@ -59,6 +75,20 @@
       },
       "outlet_5_light": {
         "name": "Outlet 5 light"
+      }
+    },
+    "number": {
+      "warning_low_temperature_set": {
+        "name": "Low temperature alarm setting"
+      },
+      "warning_high_temperature_set": {
+        "name": "High temperature alarm setting"
+      },
+      "feed_duration_set": {
+        "name": "Feeding pause duration setting"
+      },
+      "temperature_calibration": {
+        "name": "Temperature probe calibration offset"
       }
     },
     "sensor": {
@@ -88,6 +118,18 @@
       },
       "water_temperature": {
         "name": "Water temperature"
+      },
+      "raw_water_temperature": {
+        "name": "Raw probe temperature"
+      },
+      "energy_today": {
+        "name": "Energy today"
+      },
+      "energy_month": {
+        "name": "Energy this month"
+      },
+      "hardware_timers": {
+        "name": "Active hardware timers"
       }
     },
     "switch": {
@@ -105,6 +147,30 @@
       },
       "sterilizer_lamp": {
         "name": "Auxiliary lamp"
+      },
+      "feeding_mode": {
+        "name": "Feeding mode"
+      },
+      "temperature_alarm": {
+        "name": "Temperature alarm"
+      },
+      "auto_recovery_ch1": {
+        "name": "Outlet 1 auto-recovery (10m)"
+      },
+      "auto_recovery_ch2": {
+        "name": "Outlet 2 auto-recovery (10m)"
+      },
+      "auto_recovery_ch3": {
+        "name": "Outlet 3 auto-recovery (10m)"
+      },
+      "auto_recovery_ch4": {
+        "name": "Outlet 4 auto-recovery (10m)"
+      },
+      "auto_recovery_ch5": {
+        "name": "Outlet 5 auto-recovery (10m)"
+      },
+      "auto_recovery_ch6": {
+        "name": "Outlet 6 auto-recovery (10m)"
       }
     }
   }

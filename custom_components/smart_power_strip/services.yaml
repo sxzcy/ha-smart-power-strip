@@ -1,0 +1,224 @@
+set_feeding_config:
+  name: Set feeding pause configuration
+  description: Configure one-key feeding pause duration (1–60 minutes) and affected outlets (channels 1–6).
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional config entry ID when multiple strips are configured.
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      description: Optional device MAC when multiple strips are configured.
+      selector:
+        text:
+    duration_minutes:
+      name: Pause duration (minutes)
+      description: Duration in minutes for one-key feeding pause (1–60).
+      required: true
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    select_channels:
+      name: Affected channels (1–6)
+      description: List of outlet channel numbers (1–6) participating in feeding mode (defaults to current mask).
+      example: [4]
+      selector:
+        object:
+    turn_on_channels:
+      name: Channels forced ON during feeding (1–6)
+      description: Subset of channels to keep/turn ON during feeding instead of OFF (defaults to empty, meaning all selected channels turn OFF).
+      example: []
+      selector:
+        object:
+
+calibrate_temperature:
+  name: Calibrate water temperature probe
+  description: Write a standard reference thermometer reading to the hardware probe (within ±5.0°C of raw reading), or reset calibration to zero.
+  fields:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      selector:
+        text:
+    standard_temperature:
+      name: Standard reference temperature (°C)
+      description: Actual water temperature measured by a reference thermometer.
+      example: 26.2
+      selector:
+        number:
+          min: 0.1
+          max: 60.0
+          step: 0.1
+          unit_of_measurement: "°C"
+    reset:
+      name: Reset calibration
+      description: Set true to clear any stored temperature calibration offset.
+      default: false
+      selector:
+        boolean:
+
+set_channel_schedule:
+  name: Set hardware schedule slot
+  description: Write or clear one built-in hardware time-window schedule slot (1–10) on channels 1–6.
+  fields:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      selector:
+        text:
+    channel:
+      name: Channel (1–6)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 6
+    slot:
+      name: Schedule slot (1–10)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+    enabled:
+      name: Enabled
+      default: true
+      selector:
+        boolean:
+    start_time:
+      name: Start time (HH:MM)
+      example: "08:00"
+      default: "00:00"
+      selector:
+        text:
+    end_time:
+      name: End time (HH:MM)
+      example: "18:00"
+      default: "00:00"
+      selector:
+        text:
+    clear:
+      name: Clear slot
+      description: Set true to disable and zero out the specified slot.
+      default: false
+      selector:
+        boolean:
+
+set_channel_cycle:
+  name: Set hardware cyclic timer
+  description: Configure built-in hardware ON/OFF cyclic timer (exact to seconds) on channels 1–6.
+  fields:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      selector:
+        text:
+    channel:
+      name: Channel (1–6)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 6
+    open_duration:
+      name: ON duration (HH:MM:SS)
+      example: "00:10:00"
+      default: "00:00:00"
+      selector:
+        text:
+    close_duration:
+      name: OFF duration (HH:MM:SS)
+      example: "00:20:00"
+      default: "00:00:00"
+      selector:
+        text:
+    disable:
+      name: Disable cyclic timer
+      description: Set true to send all zeros and stop cyclic timing on this channel.
+      default: false
+      selector:
+        boolean:
+
+set_auto_recovery:
+  name: Set 10-minute auto-recovery mode
+  description: Enable or disable hardware all-day auto-recovery mode (auto power-on 10 minutes after manual off) on channels 1–6.
+  fields:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      selector:
+        text:
+    channel:
+      name: Channel (1–6)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 6
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:
+
+refresh_extended_state:
+  name: Refresh extended hardware state
+  description: Manually query all extended 0x16 registers (feeding config, probe calibration, energy, and channel 1–6 hardware timers).
+  fields:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+    mac:
+      name: Device MAC
+      selector:
+        text:
+
+provision_local_server:
+  name: Provision local server address (UDP 0x07)
+  description: Send a LAN UDP 0x07 command to point the power strip firmware directly to a local Home Assistant IP or hostname (max 20 ASCII chars), eliminating DNS hijacking.
+  fields:
+    device_ip:
+      name: Device LAN IP
+      description: IPv4 address of the power strip on the local network.
+      required: true
+      example: "192.0.2.10"
+      selector:
+        text:
+    server_host:
+      name: Target server IP or hostname
+      description: Home Assistant LAN IP or hostname (max 20 ASCII characters).
+      required: true
+      example: "192.0.2.2"
+      selector:
+        text:
+    target_port:
+      name: Device UDP port
+      default: 333
+      selector:
+        number:
+          min: 1
+          max: 65535
+    local_port:
+      name: Local source UDP port
+      default: 9955
+      selector:
+        number:
+          min: 1
+          max: 65535

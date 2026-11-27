@@ -11,28 +11,46 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .const import LOCAL_OFFLINE_TIMEOUT
+from .const import LOCAL_OFFLINE_TIMEOUT, TIMER_CHANNELS
 from .protocol import (
     CHECK_DEVICE_REGISTER,
-    CHECK_FEED_QUERY,
+    CHECK_EXT_QUERY,
     CHECK_HEARTBEAT,
     CHECK_QUERY,
     CHECK_TELEMETRY,
     MAIN_STATE_FRAME_LENGTH,
     MAX_FRAME_LENGTH,
     MIN_FRAME_LENGTH,
+    SUB_CYCLE_BASE,
+    SUB_ENERGY,
+    SUB_FEED_CONFIG,
+    SUB_MODE_BASE,
+    SUB_TEMP_CALIBRATION,
+    SUB_TIMER_BASE,
+    WARN_MODE_OFF,
+    WARN_MODE_ON,
+    WARN_MODE_SET_THRESHOLDS,
     CannotConnect,
     DeviceState,
     ProtocolError,
     SmartStripError,
+    apply_ext_reply_frame,
     apply_feed_config_frame,
+    build_auto_recovery_set_frame,
+    build_cycle_set_frame,
     build_device_time_sync_frame,
+    build_ext_query_frame,
+    build_feed_config_set_frame,
     build_feed_query_frame,
     build_feed_trigger_frame,
     build_heartbeat_ack_frame,
+    build_hot_water_frame,
     build_onoff_frame,
     build_query_frame,
+    build_schedule_set_frame,
     build_sterilizer_frame,
+    build_temp_calibration_set_frame,
+    build_warning_frame,
     extract_frame_mac,
     normalize_mac,
     parse_main_state_frame,
@@ -46,6 +64,7 @@ except ImportError:  # pragma: no cover - standalone test fallback
 _LOGGER = logging.getLogger(__name__)
 
 PushCallback = Callable[[DeviceState], None]
+WaiterKey = tuple[int, int | None]
 
 
 def _local_now() -> dt.datetime:
@@ -81,9 +100,11 @@ class _DeviceSession:
     connected_at: float = field(default_factory=time.monotonic)
     last_seen: float = field(default_factory=time.monotonic)
     reported_ip: str | None = None
+    firmware_version: int | None = None
+    hardware_type: int | None = None
     frames_received: int = 0
     write_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    waiters: dict[int, list[asyncio.Future[bytes]]] = field(default_factory=dict)
+    waiters: dict[WaiterKey, list[asyncio.Future[bytes]]] = field(default_factory=dict)
     closed: bool = False
 
     async def async_write(self, frame: bytes) -> None:
@@ -99,15 +120,26 @@ class _DeviceSession:
             except (OSError, TimeoutError) as err:
                 raise CannotConnect("Failed writing to local strip session") from err
 
-    def register_waiter(self, check_code: int) -> asyncio.Future[bytes]:
-        """Register a Future waiting for one reply check code."""
+    def register_waiter(
+        self,
+        check_code: int,
+        sub_code: int | None = None,
+    ) -> asyncio.Future[bytes]:
+        """Register a Future waiting for a reply matching (check_code, sub_code)."""
+        key: WaiterKey = (check_code, sub_code)
         fut: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
-        self.waiters.setdefault(check_code, []).append(fut)
+        self.waiters.setdefault(key, []).append(fut)
         return fut
 
-    def remove_waiter(self, check_code: int, fut: asyncio.Future[bytes]) -> None:
+    def remove_waiter(
+        self,
+        check_code: int,
+        fut: asyncio.Future[bytes],
+        sub_code: int | None = None,
+    ) -> None:
         """Remove a waiter Future if still registered."""
-        waiters = self.waiters.get(check_code)
+        key: WaiterKey = (check_code, sub_code)
+        waiters = self.waiters.get(key)
         if not waiters:
             return
         try:
@@ -115,18 +147,25 @@ class _DeviceSession:
         except ValueError:
             pass
         if not waiters:
-            self.waiters.pop(check_code, None)
+            self.waiters.pop(key, None)
 
     def resolve_waiters(self, check_code: int, frame: bytes) -> bool:
-        """Deliver a received frame to waiting Futures for check_code."""
-        waiters = self.waiters.pop(check_code, None)
-        if not waiters:
-            return False
+        """Deliver a received frame to matching (check_code, sub_code) or wildcard waiters."""
         delivered = False
-        for fut in waiters:
-            if not fut.done():
-                fut.set_result(frame)
-                delivered = True
+        sub_code = frame[15] if len(frame) > 17 else None
+        keys: list[WaiterKey] = []
+        if sub_code is not None:
+            keys.append((check_code, sub_code))
+        keys.append((check_code, None))
+
+        for key in keys:
+            waiters = self.waiters.pop(key, None)
+            if not waiters:
+                continue
+            for fut in waiters:
+                if not fut.done():
+                    fut.set_result(frame)
+                    delivered = True
         return delivered
 
     def fail_all_waiters(self, exc: Exception) -> None:
@@ -259,6 +298,8 @@ class SmartStripLocalHub:
                 "connected": False,
                 "peer_ip": None,
                 "reported_ip": None,
+                "hardware_type": None,
+                "firmware_version": None,
                 "last_seen_age_seconds": None,
                 "frames_received": 0,
             }
@@ -271,6 +312,12 @@ class SmartStripLocalHub:
             "connected": not session.closed and age <= self._idle_timeout,
             "peer_ip": session.peer_ip,
             "reported_ip": session.reported_ip,
+            "hardware_type": (
+                f"0x{session.hardware_type:02X}"
+                if session.hardware_type is not None
+                else None
+            ),
+            "firmware_version": session.firmware_version,
             "last_seen_age_seconds": age,
             "frames_received": session.frames_received,
         }
@@ -426,6 +473,8 @@ class SmartStripLocalHub:
         # 0x00 0x01: Device registration / clock-sync request
         if direction == 0x00 and check_code == CHECK_DEVICE_REGISTER:
             if len(frame) >= 22:
+                session.hardware_type = frame[16]
+                session.firmware_version = frame[17]
                 try:
                     session.reported_ip = socket.inet_ntoa(frame[18:22])
                 except OSError:
@@ -463,7 +512,7 @@ class SmartStripLocalHub:
                         self._schedule_feed_sync(client, session)
             return session
 
-        # 0x01 <check_code>: Response to server query/command (0x06, 0x16, 0x03, 0x0D, 0x0C...)
+        # 0x01 <check_code>: Response to server query/command
         if direction == 0x01:
             await session.async_write(build_heartbeat_ack_frame(session.mac_bytes))
             session.resolve_waiters(check_code, frame)
@@ -479,9 +528,9 @@ class SmartStripLocalHub:
                     pass
                 else:
                     client.handle_push_state(state)
-            elif check_code == CHECK_FEED_QUERY and client.last_state is not None:
+            elif check_code == CHECK_EXT_QUERY and client.last_state is not None:
                 try:
-                    merged = apply_feed_config_frame(
+                    merged = apply_ext_reply_frame(
                         client.last_state, frame, session.mac_bytes
                     )
                 except ProtocolError:
@@ -504,14 +553,14 @@ class SmartStripLocalHub:
         client: SmartStripLocalClient,
         session: _DeviceSession,
     ) -> None:
-        """Query full state + feed config shortly after a strip connects."""
+        """Query main + extended state shortly after a strip connects."""
 
         async def _sync() -> None:
             await asyncio.sleep(0.5)
             if self._sessions.get(session.mac) is not session or session.closed:
                 return
             try:
-                state = await client.async_query_full_state()
+                state = await client.async_refresh_extended_state()
             except SmartStripError as err:
                 _LOGGER.debug(
                     "Post-register sync for %s deferred: %s",
@@ -530,7 +579,7 @@ class SmartStripLocalHub:
         client: SmartStripLocalClient,
         session: _DeviceSession,
     ) -> None:
-        """Fetch feed configuration once when a push arrives without cached feed info."""
+        """Fetch feed & extended configuration once when cached state lacks them."""
 
         async def _sync_feed() -> None:
             if self._sessions.get(session.mac) is not session or session.closed:
@@ -560,6 +609,7 @@ class SmartStripLocalClient:
         self._request_lock = asyncio.Lock()
         self._push_callback: PushCallback | None = None
         self._last_state: DeviceState | None = None
+        self._extended_synced: bool = False
 
     @property
     def mac(self) -> str:
@@ -599,13 +649,22 @@ class SmartStripLocalClient:
         """Query full state and retry once on transient local reply timeouts."""
         async with self._request_lock:
             try:
-                return await self._async_query_full_state_unlocked()
+                state = await self._async_query_full_state_unlocked()
             except SmartStripError:
                 await asyncio.sleep(0.3)
-                return await self._async_query_full_state_unlocked()
+                state = await self._async_query_full_state_unlocked()
+            if not self._extended_synced:
+                state = await self._async_sync_extended_unlocked(state)
+            return state
+
+    async def async_refresh_extended_state(self) -> DeviceState:
+        """Query main state and all extended 0x16 configs (calibration, energy, timers)."""
+        async with self._request_lock:
+            state = await self._async_query_full_state_unlocked()
+            return await self._async_sync_extended_unlocked(state)
 
     async def async_refresh_feed_config(self) -> DeviceState | None:
-        """Query only the 0x16 feed config and merge into cached state."""
+        """Query only the 0x16 sub=0x09 feed config and merge into cached state."""
         async with self._request_lock:
             if self._last_state is None:
                 return None
@@ -613,7 +672,8 @@ class SmartStripLocalClient:
             feed_frame = await self._async_send_and_expect(
                 session,
                 build_feed_query_frame(self._mac_bytes),
-                expected_check=CHECK_FEED_QUERY,
+                expected_check=CHECK_EXT_QUERY,
+                expected_sub=SUB_FEED_CONFIG,
             )
             state = apply_feed_config_frame(
                 self._last_state, feed_frame, self._mac_bytes
@@ -639,14 +699,175 @@ class SmartStripLocalClient:
             await asyncio.sleep(0.25)
             return await self._async_query_full_state_unlocked()
 
-    async def async_trigger_feeding(self) -> DeviceState:
-        """Trigger one-key feeding directly over the local session."""
-        frame = build_feed_trigger_frame(self._mac_bytes)
+    async def async_trigger_feeding(self, enabled: bool = True) -> DeviceState:
+        """Start (True) or cancel (False) one-key feeding over the local session."""
+        frame = build_feed_trigger_frame(self._mac_bytes, enabled=enabled)
         async with self._request_lock:
             session = self._require_session()
             await session.async_write(frame)
             await asyncio.sleep(0.9)
             return await self._async_query_full_state_unlocked()
+
+    async def async_set_heat_target_temperature(self, temp_c: float) -> DeviceState:
+        """Set heater target temperature (0x0E) over the local session."""
+        frame = build_hot_water_frame(self._mac_bytes, temp_c)
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.3)
+            return await self._async_query_full_state_unlocked()
+
+    async def async_set_temperature_alarm(self, enabled: bool) -> DeviceState:
+        """Enable or disable high/low water temperature alarm (0x05)."""
+        frame = build_warning_frame(
+            self._mac_bytes,
+            mode=WARN_MODE_ON if enabled else WARN_MODE_OFF,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.3)
+            return await self._async_query_full_state_unlocked()
+
+    async def async_set_temperature_alarm_thresholds(
+        self,
+        low_temp_c: float,
+        high_temp_c: float,
+    ) -> DeviceState:
+        """Update high/low temperature alarm thresholds (0x05 mode=2)."""
+        frame = build_warning_frame(
+            self._mac_bytes,
+            mode=WARN_MODE_SET_THRESHOLDS,
+            low_temp_c=low_temp_c,
+            high_temp_c=high_temp_c,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.3)
+            return await self._async_query_full_state_unlocked()
+
+    async def async_set_feeding_config(
+        self,
+        *,
+        duration_minutes: int,
+        select_mask: int,
+        status_mask: int,
+    ) -> DeviceState:
+        """Write feeding pause duration and channel masks (0x15 sub=0x09)."""
+        frame = build_feed_config_set_frame(
+            self._mac_bytes,
+            duration_minutes=duration_minutes,
+            select_mask=select_mask,
+            status_mask=status_mask,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.35)
+            return await self._async_query_full_state_unlocked()
+
+    async def async_set_temperature_calibration(
+        self,
+        standard_temp_c: float | None,
+    ) -> DeviceState:
+        """Write or cancel temperature probe calibration (0x15 sub=0x0B)."""
+        raw_temp = (
+            self._last_state.raw_water_temperature_c
+            if self._last_state is not None
+            else None
+        )
+        frame = build_temp_calibration_set_frame(
+            self._mac_bytes,
+            standard_temp_c,
+            raw_temp_c=raw_temp,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.35)
+            state = await self._async_query_full_state_unlocked()
+            return await self._async_query_ext_subs_unlocked(
+                session, state, (SUB_TEMP_CALIBRATION,)
+            )
+
+    async def async_set_auto_recovery(self, channel: int, enabled: bool) -> DeviceState:
+        """Toggle 10-minute auto-recovery mode on one channel (0x15 sub=0xF1..F6)."""
+        frame = build_auto_recovery_set_frame(self._mac_bytes, channel, enabled)
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.35)
+            state = await self._async_query_full_state_unlocked()
+            return await self._async_query_ext_subs_unlocked(
+                session, state, (SUB_MODE_BASE + channel,)
+            )
+
+    async def async_set_channel_schedule(
+        self,
+        *,
+        channel: int,
+        slot: int,
+        enabled: bool,
+        start_hour: int,
+        start_minute: int,
+        end_hour: int,
+        end_minute: int,
+    ) -> DeviceState:
+        """Write one hardware time-window schedule slot (0x15 sub=0x01..06)."""
+        frame = build_schedule_set_frame(
+            self._mac_bytes,
+            channel=channel,
+            slot=slot,
+            enabled=enabled,
+            start_hour=start_hour,
+            start_minute=start_minute,
+            end_hour=end_hour,
+            end_minute=end_minute,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.35)
+            state = await self._async_query_full_state_unlocked()
+            return await self._async_query_ext_subs_unlocked(
+                session,
+                state,
+                (SUB_TIMER_BASE + channel, SUB_MODE_BASE + channel),
+            )
+
+    async def async_set_channel_cycle(
+        self,
+        *,
+        channel: int,
+        open_hour: int = 0,
+        open_minute: int = 0,
+        open_second: int = 0,
+        close_hour: int = 0,
+        close_minute: int = 0,
+        close_second: int = 0,
+    ) -> DeviceState:
+        """Write one hardware cyclic timer (0x15 sub=0xE1..E6)."""
+        frame = build_cycle_set_frame(
+            self._mac_bytes,
+            channel=channel,
+            open_hour=open_hour,
+            open_minute=open_minute,
+            open_second=open_second,
+            close_hour=close_hour,
+            close_minute=close_minute,
+            close_second=close_second,
+        )
+        async with self._request_lock:
+            session = self._require_session()
+            await session.async_write(frame)
+            await asyncio.sleep(0.35)
+            state = await self._async_query_full_state_unlocked()
+            return await self._async_query_ext_subs_unlocked(
+                session,
+                state,
+                (SUB_CYCLE_BASE + channel, SUB_MODE_BASE + channel),
+            )
 
     def _require_session(self) -> _DeviceSession:
         """Return active device session or raise CannotConnect."""
@@ -659,7 +880,7 @@ class SmartStripLocalClient:
         return session
 
     async def _async_query_full_state_unlocked(self) -> DeviceState:
-        """Query main state (0x06) and feed config (0x16) while lock is held."""
+        """Query main state (0x06) and feed config (0x16 sub=0x09) while lock is held."""
         session = self._require_session()
         main_frame = await self._async_send_and_expect(
             session,
@@ -669,16 +890,73 @@ class SmartStripLocalClient:
         feed_frame = await self._async_send_and_expect(
             session,
             build_feed_query_frame(self._mac_bytes),
-            expected_check=CHECK_FEED_QUERY,
+            expected_check=CHECK_EXT_QUERY,
+            expected_sub=SUB_FEED_CONFIG,
         )
         state = parse_main_state_frame(
             main_frame,
             self._mac,
             expected_checks=(CHECK_QUERY,),
+            preserve_feed_from=self._last_state,
         )
         state = apply_feed_config_frame(state, feed_frame, self._mac_bytes)
         self._last_state = state
         return state
+
+    async def _async_sync_extended_unlocked(self, state: DeviceState) -> DeviceState:
+        """Query all extended 0x16 registers gently with spacing to respect ESP latency."""
+        session = self._require_session()
+        subs = (
+            SUB_TEMP_CALIBRATION,
+            SUB_ENERGY,
+            *(SUB_MODE_BASE + ch for ch in TIMER_CHANNELS),
+            *(SUB_TIMER_BASE + ch for ch in TIMER_CHANNELS),
+            *(SUB_CYCLE_BASE + ch for ch in TIMER_CHANNELS),
+        )
+        updated = await self._async_query_ext_subs_unlocked(
+            session,
+            state,
+            subs,
+            ignore_timeouts=True,
+            spacing_seconds=0.18,
+        )
+        self._extended_synced = True
+        return updated
+
+    async def _async_query_ext_subs_unlocked(
+        self,
+        session: _DeviceSession,
+        state: DeviceState,
+        sub_codes: tuple[int, ...],
+        *,
+        ignore_timeouts: bool = False,
+        spacing_seconds: float = 0.12,
+    ) -> DeviceState:
+        """Query a sequence of 0x16 sub-codes and merge responses into state."""
+        current = state
+        for idx, sub in enumerate(sub_codes):
+            if idx > 0 and spacing_seconds > 0:
+                await asyncio.sleep(spacing_seconds)
+            try:
+                frame = await self._async_send_and_expect(
+                    session,
+                    build_ext_query_frame(self._mac_bytes, sub),
+                    expected_check=CHECK_EXT_QUERY,
+                    expected_sub=sub,
+                    timeout=3.5,
+                )
+                current = apply_ext_reply_frame(current, frame, self._mac_bytes)
+            except ProtocolError as err:
+                if not ignore_timeouts:
+                    raise
+                _LOGGER.debug(
+                    "Extended query 0x16 sub=0x%02X for %s skipped: %s",
+                    sub,
+                    _mask_mac(self._mac),
+                    err,
+                )
+        self._last_state = current
+        return current
 
     async def _async_send_and_expect(
         self,
@@ -686,16 +964,18 @@ class SmartStripLocalClient:
         frame: bytes,
         *,
         expected_check: int,
+        expected_sub: int | None = None,
         timeout: float = 4.0,
     ) -> bytes:
         """Write a query frame and wait for the matching response frame."""
-        fut = session.register_waiter(expected_check)
+        fut = session.register_waiter(expected_check, expected_sub)
         try:
             await session.async_write(frame)
             return await asyncio.wait_for(fut, timeout=timeout)
         except TimeoutError as err:
+            sub_info = f" sub=0x{expected_sub:02X}" if expected_sub is not None else ""
             raise ProtocolError(
-                f"Timed out waiting for local reply 0x{expected_check:02X}"
+                f"Timed out waiting for local reply 0x{expected_check:02X}{sub_info}"
             ) from err
         finally:
-            session.remove_waiter(expected_check, fut)
+            session.remove_waiter(expected_check, fut, expected_sub)

@@ -8,9 +8,10 @@ from homeassistant.components.switch import SwitchEntity, SwitchEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import DOMAIN, TIMER_CHANNELS, TIMER_MODE_AUTO_RECOVERY
 from .coordinator import SmartStripCoordinator
 from .entity import SmartStripEntity
 from .protocol import SmartStripError
@@ -22,6 +23,9 @@ class SmartStripSwitchDescription(SwitchEntityDescription):
 
     relay_number: int | None = None
     is_sterilizer: bool = False
+    is_feeding_mode: bool = False
+    is_temperature_alarm: bool = False
+    auto_recovery_channel: int | None = None
 
 
 SWITCHES: tuple[SmartStripSwitchDescription, ...] = (
@@ -57,6 +61,32 @@ SWITCHES: tuple[SmartStripSwitchDescription, ...] = (
     ),
 )
 
+EXTENDED_SWITCHES: tuple[SmartStripSwitchDescription, ...] = (
+    SmartStripSwitchDescription(
+        key="feeding_mode",
+        translation_key="feeding_mode",
+        is_feeding_mode=True,
+        icon="mdi:fish",
+    ),
+    SmartStripSwitchDescription(
+        key="temperature_alarm",
+        translation_key="temperature_alarm",
+        is_temperature_alarm=True,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:bell-alert-outline",
+    ),
+    *(
+        SmartStripSwitchDescription(
+            key=f"auto_recovery_ch{ch}",
+            translation_key=f"auto_recovery_ch{ch}",
+            auto_recovery_channel=ch,
+            entity_category=EntityCategory.CONFIG,
+            icon="mdi:backup-restore",
+        )
+        for ch in TIMER_CHANNELS
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -66,7 +96,8 @@ async def async_setup_entry(
     """Set up smart strip switch entities."""
     coordinator: SmartStripCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        SmartStripSwitch(coordinator, description) for description in SWITCHES
+        SmartStripSwitch(coordinator, description)
+        for description in (*SWITCHES, *EXTENDED_SWITCHES)
     )
 
 
@@ -93,6 +124,16 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
             return None
         if self.entity_description.is_sterilizer:
             return state.sterilizer_on
+        if self.entity_description.is_feeding_mode:
+            return state.feed_enabled
+        if self.entity_description.is_temperature_alarm:
+            return state.warning_enabled
+        if self.entity_description.auto_recovery_channel is not None:
+            ch = self.entity_description.auto_recovery_channel
+            mode = state.channel_timer_modes.get(ch)
+            if mode is None:
+                return None
+            return mode == TIMER_MODE_AUTO_RECOVERY
 
         relay_number = self.entity_description.relay_number
         return state.channels.get(relay_number or 0, False)
@@ -110,10 +151,19 @@ class SmartStripSwitch(SmartStripEntity, SwitchEntity):
         try:
             if self.entity_description.is_sterilizer:
                 await self.coordinator.async_set_sterilizer(enabled)
+            elif self.entity_description.is_feeding_mode:
+                await self.coordinator.async_trigger_feeding(enabled=enabled)
+            elif self.entity_description.is_temperature_alarm:
+                await self.coordinator.async_set_temperature_alarm(enabled)
+            elif self.entity_description.auto_recovery_channel is not None:
+                await self.coordinator.async_set_auto_recovery(
+                    self.entity_description.auto_recovery_channel,
+                    enabled,
+                )
             else:
                 await self.coordinator.async_set_relay(
                     self.entity_description.relay_number or 0,
                     enabled,
                 )
-        except (SmartStripError, OSError, TimeoutError) as err:
+        except (ValueError, SmartStripError, OSError, TimeoutError) as err:
             raise HomeAssistantError(str(err)) from err
